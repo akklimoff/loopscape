@@ -84,6 +84,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var clipMode = ClipMode(isEnabled: false)
     var resolver: ClipResolver?
     let clipQueue = DispatchQueue(label: "com.aklimoff.loopscape.clips")
+    var clipSource = OnDemandYtDlp()
+    lazy var clipTools = ClipToolInstaller(directory: root.appendingPathComponent("Tools"), swapQueue: clipQueue)
+    var clipToolsCheck: Timer?
     lazy var curtain: CurtainDirector = {
         let director = CurtainDirector(
             style: CurtainStyle(rawValue: defaults.string(forKey: Key.curtain) ?? "") ?? .silk)
@@ -173,8 +176,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         os_log("clip: %{public}@", vp9 ? "VP9 up to 1440p, H.264 fallback" : "H.264 only, no VP9 decoder")
         let store = ClipStore(file: root.appendingPathComponent("clips.json"))
         clipStore = store
-        resolver = ClipResolver(store: store, source: OnDemandYtDlp(format: clipFormat))
+        let toolsBin = clipTools.binDirectory.path
+        clipSource = OnDemandYtDlp(directories: { YtDlp.defaultDirectories() + [toolsBin] }, format: clipFormat)
+        resolver = ClipResolver(store: store, source: clipSource)
+        clipTools.onChange = { [weak self] in self?.refreshMenu() }
+        clipTools.onInstalled = { [weak self] in
+            guard let self else { return }
+            self.apply(self.clipMode.retryFailed())
+            self.refreshMenu()
+        }
         apply(clipMode.setEnabled(defaults.bool(forKey: Key.clips)))
+        prepareClipTools()
+        let toolsCheck = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.prepareClipTools() }
+        RunLoop.main.add(toolsCheck, forMode: .common)
+        clipToolsCheck = toolsCheck
 
         nowPlaying.onChange = { [weak self] track in
             guard let self else { return }

@@ -21,13 +21,16 @@ extension AppDelegate {
         if soundtrack?.videoID == videoID { return scheduleAlignCheck(videoID: videoID, token: token) }
         soundtrack = nil
         let cache = SoundtrackCache(directory: cachesDirectory.appendingPathComponent("soundtracks"))
+        let source = clipSource
+        let clips = clipQueue
         alignQueue.async { [weak self] in
             let bands: [[Float]]
             if let cached = cache.bands(of: videoID) {
                 bands = cached
             } else {
                 do {
-                    let url = try OnDemandYtDlp().audio(videoID: videoID)
+                    // On the clip queue with every other yt-dlp run, which the tool updates wait for.
+                    let url = try clips.sync { try source.audio(videoID: videoID) }
                     let samples = try ClipAudio.load(url, sampleRate: Self.alignSampleRate)
                     bands = AudioAlign.onsets(samples, sampleRate: Self.alignSampleRate)
                     cache.save(bands, of: videoID)

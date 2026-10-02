@@ -15,6 +15,7 @@ into the `resolve` command-line tool. `App/` holds the parts that talk to the sy
 | `App/ClipMode.swift` | The state machine: which track, which clip, paused or not; returns effects, does no I/O |
 | `Clips/ClipMatching.swift` | Scores YouTube candidates against a track |
 | `Clips/YtDlp.swift` | Runs `yt-dlp` for search, stream URLs and the soundtrack URL |
+| `Clips/ClipTools.swift`, `App/ClipToolInstaller.swift` | Downloads, verifies and updates `yt-dlp` and `deno` when Homebrew has none |
 | `Clips/ClipResolver.swift`, `Clips/ClipStore.swift` | Track → video, cached in `clips.json` with misses and offsets |
 | `App/StreamSession.swift` | One HLS item on the shared `AVQueuePlayer`: start, hold, jump, stall watchdog |
 | `App/Curtain*.swift` | The fabric transition: pure timing in `Curtain`, Metal drawing in `CurtainView`, sequencing in `CurtainDirector` |
@@ -24,6 +25,21 @@ into the `resolve` command-line tool. `App/` holds the parts that talk to the sy
 | `App/ClipAudio.swift`, `Clips/SoundtrackCache.swift` | The video's soundtrack, decoded and cached as onset envelopes |
 | `Clips/AudioAlign.swift`, `Clips/OffsetMap.swift` | Where the heard stretch sits in the soundtrack; the offset per stretch of the song |
 | `App/AppDelegate+*.swift` | Wire the above together: `+SpotifyClips` runs `ClipMode`'s effects, `+Stream`, `+ClipSync` and `+ClipAlignment` drive playback |
+
+## yt-dlp and deno
+
+A Homebrew `yt-dlp` (with the `deno` it installs) is used when present. Otherwise, the first
+time clips are switched on, Loopscape downloads the one-folder macOS build of `yt-dlp` and
+`deno` for Apple silicon from each project's latest GitHub release, checks each archive
+against the SHA-256 published beside it, unpacks it into `Tools/<name>/` beside the
+wallpapers folder and links it from `Tools/bin/`. `yt-dlp` runs through that link, so
+`deno` is on its PATH. The one-folder build matters: the single-file one unpacks itself on
+every run, ~16 s each. A fresh copy is run once after unpacking, since macOS assesses its
+libraries on first launch (~17 s).
+
+Every few days, while clips are on, the published checksums are fetched again; a tool whose
+archive changed is downloaded beside the copy in use and swapped in on the queue `yt-dlp`
+runs on, so never under a running copy.
 
 ## A track starts
 

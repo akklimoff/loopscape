@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1
+
+- Spotify clips work out of the box: no Homebrew needed. Switching clips on downloads
+  `yt-dlp` and `deno` once (~90 MB) from their GitHub releases, verified against their
+  published checksums, with progress in the menu; they are kept up to date every few days.
+  A Homebrew `yt-dlp` is still used when installed.
+
 ## 2.0
 
 ### Spotify clips

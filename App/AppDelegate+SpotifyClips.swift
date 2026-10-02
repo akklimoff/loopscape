@@ -108,4 +108,19 @@ extension AppDelegate {
             }
         }
     }
+
+    var hasClipTools: Bool {
+        YtDlp.locate(in: YtDlp.defaultDirectories()) != nil || clipTools.isInstalled
+    }
+
+    /// A Homebrew yt-dlp is used as it is and never updated from here; without one, Loopscape
+    /// fetches its own copy the first time clips are switched on and keeps it current.
+    func prepareClipTools() {
+        guard clipMode.isEnabled, YtDlp.locate(in: YtDlp.defaultDirectories()) == nil else { return }
+        if clipTools.isInstalled {
+            clipTools.updateIfDue()
+        } else {
+            clipTools.install()
+        }
+    }
 }

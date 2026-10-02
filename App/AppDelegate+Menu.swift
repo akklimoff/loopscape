@@ -133,11 +133,26 @@ extension AppDelegate {
         clips.target = self
         clips.state = clipMode.isEnabled ? .on : .off
         menu.addItem(clips)
-        guard clipMode.isEnabled, YtDlp.locate(in: YtDlp.defaultDirectories()) == nil else { return }
-        let hint = NSMenuItem(title: Lang.t("Needs yt-dlp: brew install yt-dlp",
-                                            "Нужен yt-dlp: brew install yt-dlp"),
+        guard clipMode.isEnabled, !hasClipTools else { return }
+        let hint: NSMenuItem
+        switch clipTools.state {
+        case .installing(let percent) where percent >= 100:
+            hint = NSMenuItem(title: Lang.t("Preparing clip components…", "Подготовка компонентов для клипов…"),
                               action: nil, keyEquivalent: "")
-        hint.isEnabled = false
+        case .installing(let percent):
+            hint = NSMenuItem(title: Lang.t("Downloading clip components… \(percent)%",
+                                            "Загрузка компонентов для клипов… \(percent)%"),
+                              action: nil, keyEquivalent: "")
+        case .failed:
+            hint = NSMenuItem(title: Lang.t("Couldn't download clip components — try again",
+                                            "Не удалось загрузить компоненты для клипов — повторить"),
+                              action: #selector(installClipTools), keyEquivalent: "")
+        case .idle:
+            hint = NSMenuItem(title: Lang.t("Download clip components", "Загрузить компоненты для клипов"),
+                              action: #selector(installClipTools), keyEquivalent: "")
+        }
+        hint.target = self
+        hint.isEnabled = hint.action != nil
         menu.addItem(hint)
     }
 
@@ -267,7 +282,12 @@ extension AppDelegate {
         let enabled = !clipMode.isEnabled
         defaults.set(enabled, forKey: Key.clips)
         apply(clipMode.setEnabled(enabled))
+        prepareClipTools()
         refreshMenu()
+    }
+
+    @objc func installClipTools() {
+        clipTools.install()
     }
 
     @objc func nextPack() {
