@@ -130,8 +130,12 @@ brings its music video onto every display, from where the track is. It is off by
 
 ### Requirements and permissions
 
-- `yt-dlp` from Homebrew: `brew install yt-dlp` (it brings the `deno` runtime it needs). The
-  menu says so when it cannot find it.
+- Nothing to install. The first time clips are switched on, Loopscape downloads `yt-dlp`
+  and the `deno` runtime it needs (~90 MB, once) from their projects' GitHub releases,
+  checks them against the published checksums, keeps them in `Tools/` beside the wallpapers
+  folder and updates them every few days, since YouTube changes break older `yt-dlp`
+  builds. The menu shows the download's progress. A `yt-dlp` installed with Homebrew
+  (`brew install yt-dlp`) is used instead when present.
 - **Automation → Spotify**, asked on first use: Loopscape reads where Spotify is in the song.
   It never controls playback.
 - **System Audio Recording** (macOS 14.2+), asked on first use: Loopscape listens to Spotify's

@@ -27,6 +27,9 @@
   video, a failed stream, no network, no `yt-dlp`. Failed lookups are retried when the
   network returns and back off after repeated failures.
 - The track → video mapping and measured offsets live in `clips.json`, editable by hand.
+- Nothing to install: switching clips on downloads `yt-dlp` and `deno` once (~90 MB) from
+  their GitHub releases, verified against their published checksums, with progress in the
+  menu, and keeps them up to date every few days. A Homebrew `yt-dlp` is used when present.
 
 ### Transitions
 
