@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1
+
+- Clips follow Apple's Music app as well as Spotify: the same search, sync and controls, for
+  library and Apple Music tracks. With both open, the one that started playing last counts, and
+  the other takes over when it pauses or stops.
+- The menu item is now **Music clips**; the setting carries over.
+- Wallpaper windows no longer stay on screen, black, after they are closed on macOS 26 — seen
+  when a song ended with no packs installed.
+
 ## 2.0
 
 ### Spotify clips

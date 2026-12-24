@@ -1,10 +1,11 @@
 import AppKit
 
-/// Spotify's notifications carry a position only when playback changes, so lining a clip up
-/// mid-song asks Spotify directly. Raw Apple Events rather than NSAppleScript: they can be
-/// sent off the main thread with a timeout, and addressed to a running process they can
-/// never launch Spotify. Addressed by bundle ID instead, Spotify never replied (-1712).
-enum SpotifyPosition {
+/// Spotify's notifications carry a position only when playback changes and Music's never do,
+/// so lining a clip up mid-song asks the player directly. Raw Apple Events rather than
+/// NSAppleScript: they can be sent off the main thread with a timeout, and addressed to a
+/// running process they can never launch the player. Addressed by bundle ID instead, Spotify
+/// never replied (-1712).
+enum PlayerPosition {
     struct Reading {
         let trackID: String
         let position: TimeInterval
@@ -17,16 +18,19 @@ enum SpotifyPosition {
         case failed(Int)
     }
 
-    private static let bundleID = "com.spotify.client"
-
-    static func read() -> Result<Reading, Failure> {
-        guard let spotify = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first else {
+    static func read(_ player: Player) -> Result<Reading, Failure> {
+        guard let process = NSRunningApplication.runningApplications(withBundleIdentifier: player.bundleID).first else {
             return .failure(.notRunning)
         }
-        let target = NSAppleEventDescriptor(processIdentifier: spotify.processIdentifier)
+        let target = NSAppleEventDescriptor(processIdentifier: process.processIdentifier)
         do {
             let app = NSAppleEventDescriptor.null()
-            let trackID = try get(property("ID  ", of: property("pTrk", of: app)), from: target)?.stringValue
+            let track = property("pTrk", of: app)
+            let trackID: String?
+            switch player {
+            case .spotify: trackID = try get(property("ID  ", of: track), from: target)?.stringValue
+            case .appleMusic: trackID = try get(property("pPIS", of: track), from: target)?.stringValue.map(Track.musicID)
+            }
             let before = Date()
             let position = try get(property("pPos", of: app), from: target)?.doubleValue
             let after = Date()

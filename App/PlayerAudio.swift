@@ -3,12 +3,12 @@ import AppKit
 import CoreAudio
 import os.log
 
-/// Listens to what Spotify is playing through a Core Audio process tap: only Spotify's own
+/// Listens to what a player is playing through a Core Audio process tap: only its own
 /// output, the last few seconds of it held in memory, never written anywhere. The first tap
 /// asks for the "System Audio Recording" permission; a declined one delivers silence rather
 /// than an error. One tap stays up for as long as a clip plays, rather than one per check.
 @available(macOS 14.2, *)
-final class SpotifyAudio {
+final class PlayerAudio {
     struct Recording {
         let samples: [Float]
         let sampleRate: Double
@@ -25,7 +25,8 @@ final class SpotifyAudio {
     private static let decimation = 4
     private static let kept: TimeInterval = 20
 
-    private let queue = DispatchQueue(label: "com.aklimoff.loopscape.spotify-audio")
+    private let queue = DispatchQueue(label: "com.aklimoff.loopscape.player-audio")
+    let player: Player
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var aggregate = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
@@ -34,8 +35,12 @@ final class SpotifyAudio {
     private var endHostTime: UInt64?
     private var format: AudioStreamBasicDescription?
 
-    static func listen() throws -> SpotifyAudio {
-        let listener = SpotifyAudio()
+    private init(player: Player) {
+        self.player = player
+    }
+
+    static func listen(to player: Player) throws -> PlayerAudio {
+        let listener = PlayerAudio(player: player)
         do {
             try listener.start()
         } catch {
@@ -47,7 +52,7 @@ final class SpotifyAudio {
 
     deinit { stop() }
 
-    /// The newest `seconds` heard, or nil while fewer have been heard or Spotify was silent.
+    /// The newest `seconds` heard, or nil while fewer have been heard or the player was silent.
     func recent(seconds: TimeInterval) -> Recording? {
         queue.sync {
             guard let endHostTime, let format else { return nil }
@@ -64,7 +69,7 @@ final class SpotifyAudio {
     }
 
     private func start() throws {
-        let processes = try Self.spotifyProcesses()
+        let processes = try Self.processes(of: player)
         guard !processes.isEmpty else { throw Failure.notRunning }
         let description = CATapDescription(stereoMixdownOfProcesses: processes)
         description.isPrivate = true
@@ -139,9 +144,9 @@ final class SpotifyAudio {
         return Double(timebase.numer) / Double(timebase.denom) / 1_000_000_000
     }()
 
-    /// Spotify's audio may come from a helper process, so every process of its bundle family
+    /// The audio may come from a helper process, so every process of the player's bundle family
     /// that Core Audio knows is tapped.
-    private static func spotifyProcesses() throws -> [AudioObjectID] {
+    private static func processes(of player: Player) throws -> [AudioObjectID] {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList,
                                                  mScope: kAudioObjectPropertyScopeGlobal,
                                                  mElement: kAudioObjectPropertyElementMain)
@@ -149,7 +154,7 @@ final class SpotifyAudio {
         try check("process list size", AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size))
         var objects = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
         try check("process list", AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &objects))
-        return objects.filter { bundleID(of: $0)?.hasPrefix("com.spotify.client") == true }
+        return objects.filter { bundleID(of: $0)?.hasPrefix(player.bundleID) == true }
     }
 
     private static func bundleID(of process: AudioObjectID) -> String? {

@@ -1,6 +1,6 @@
-# Spotify clips — how it works
+# Music clips — how it works
 
-The path from "Spotify started a track" to "its video plays in step on every display", and
+The path from "Spotify or Music started a track" to "its video plays in step on every display", and
 where each step lives.
 
 ## Layout
@@ -11,7 +11,9 @@ into the `resolve` command-line tool. `App/` holds the parts that talk to the sy
 
 | File | Role |
 |---|---|
-| `App/NowPlaying.swift`, `App/Track.swift` | Spotify's `PlaybackStateChanged` notification → `Track` |
+| `App/Player.swift` | What differs between Spotify and Music: bundle ID, notification, song IDs |
+| `App/NowPlaying.swift`, `App/Track.swift` | The players' notifications → `Track` |
+| `App/ActivePlayer.swift` | Which player's track counts when both are open |
 | `App/ClipMode.swift` | The state machine: which track, which clip, paused or not; returns effects, does no I/O |
 | `Clips/ClipMatching.swift` | Scores YouTube candidates against a track |
 | `Clips/YtDlp.swift` | Runs `yt-dlp` for search, stream URLs and the soundtrack URL |
@@ -19,12 +21,12 @@ into the `resolve` command-line tool. `App/` holds the parts that talk to the sy
 | `Clips/ClipResolver.swift`, `Clips/ClipStore.swift` | Track → video, cached in `clips.json` with misses and offsets |
 | `App/StreamSession.swift` | One HLS item on the shared `AVQueuePlayer`: start, hold, jump, stall watchdog |
 | `App/Curtain*.swift` | The fabric transition: pure timing in `Curtain`, Metal drawing in `CurtainView`, sequencing in `CurtainDirector` |
-| `App/SpotifyPosition.swift` | Spotify's exact position over Apple Events, addressed by process |
+| `App/PlayerPosition.swift` | The player's exact position over Apple Events, addressed by process |
 | `App/ClipSync.swift` | Keep, nudge the rate, or jump, given clip time and song time |
-| `App/SpotifyAudio.swift` | A Core Audio process tap on Spotify, the last 20 s in a ring buffer |
+| `App/PlayerAudio.swift` | A Core Audio process tap on the player, the last 20 s in a ring buffer |
 | `App/ClipAudio.swift`, `Clips/SoundtrackCache.swift` | The video's soundtrack, decoded and cached as onset envelopes |
 | `Clips/AudioAlign.swift`, `Clips/OffsetMap.swift` | Where the heard stretch sits in the soundtrack; the offset per stretch of the song |
-| `App/AppDelegate+*.swift` | Wire the above together: `+SpotifyClips` runs `ClipMode`'s effects, `+Stream`, `+ClipSync` and `+ClipAlignment` drive playback |
+| `App/AppDelegate+*.swift` | Wire the above together: `+Clips` runs `ClipMode`'s effects, `+Stream`, `+ClipSync` and `+ClipAlignment` drive playback |
 
 ## yt-dlp and deno
 
@@ -43,7 +45,7 @@ runs on, so never under a running copy.
 
 ## A track starts
 
-1. Spotify posts `PlaybackStateChanged`; `ClipMode` returns `.resolve`.
+1. The player posts its notification; `ClipMode` returns `.resolve`.
 2. The resolver looks the track up in `clips.json`. Unknown tracks are searched on YouTube
    (`ytsearch5`) and the best candidate is picked; a track without a fit is recorded as a
    miss for 30 days. The video's HLS URL comes from `yt-dlp` and is kept in memory until
@@ -53,15 +55,27 @@ runs on, so never under a running copy.
 4. The first frame arrives, the still is written for the desktop picture, the curtain
    reveals the clip.
 
+## Where Music differs from Spotify
+
+- Its `playerInfo` notification carries no position. `ClipMode` carries the song on from what
+  it knew, and the first reading over Apple Events — before the clip is released — puts it
+  right.
+- "Playing" is announced before the sound starts, by seconds while a stream buffers.
+- One start arrives as Stopped, Paused and Playing within a tenth of a second, so anything but
+  Playing waits 0.3 s to see whether more follows.
+- The persistent ID is a signed number in the notification and hexadecimal over Apple Events.
+- Several artists are joined with " & " where Spotify uses ", ", so they are split before the
+  search.
+
 ## Staying in sync
 
 Three layers, each correcting what the one before cannot see:
 
-- **Position.** Spotify reports a position only with play, pause and skip events, so
-  Loopscape asks for it directly every few seconds. A reading that disagrees with the
+- **Position.** Spotify reports a position only with play, pause and skip events and Music
+  never does, so Loopscape asks for it directly every few seconds. A reading that disagrees with the
   extrapolation by more than 0.3 s means a seek.
 - **Hold and release.** Every seek — the start and any jump — pauses the clip on the
-  target frame, reads Spotify, and starts playback at the moment the song reaches the
+  target frame, reads the player, and starts playback at the moment the song reaches the
   frame. A seek that landed too late is retried once.
 - **Rate.** Drift above 0.15 s is closed by playing the clip at up to ±20 % speed until it
   is within 0.04 s; drift above 1 s is a jump.
@@ -71,7 +85,7 @@ offset: video time minus song time, per stretch of the song.
 
 ## Measuring the offset
 
-On macOS 14.2+ a process tap records Spotify's output, mixed down to mono and decimated to
+On macOS 14.2+ a process tap records the player's output, mixed down to mono and decimated to
 12 kHz, the last 20 s held in memory. The video's soundtrack is fetched once (the smallest
 m4a, downloaded with a Range request, which googlevideo serves at full speed) and reduced
 to onset envelopes in eight log-spaced bands, cached on disk per video.
@@ -94,4 +108,4 @@ is saved to `clips.json`, and the next play of the song jumps at that point.
 Every failure path ends at the regular packs: no video, no format at 480p or above, a
 stream that stalls, no network, no `yt-dlp`. Failed lookups are retried once after 15 s,
 again when the network returns, and back off for 15 minutes after three in a row.
-Alignment failing only means the clip is lined up by Spotify's position alone.
+Alignment failing only means the clip is lined up by the player's position alone.

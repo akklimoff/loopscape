@@ -1,7 +1,7 @@
 import Accelerate
 import Foundation
 
-/// Finds where a few seconds of what Spotify plays sit inside a music video's soundtrack.
+/// Finds where a few seconds of what the player plays sit inside a music video's soundtrack.
 /// Raw waveforms differ between masters and mixes, but the moments where notes and drums
 /// start do not, so both are reduced to onset envelopes first. One envelope is not enough:
 /// a rock song's drums repeat every bar, and a single-band match placed a real recording

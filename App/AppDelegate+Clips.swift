@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 import os
 
 extension AppDelegate {
-    // MARK: - Spotify clips
+    // MARK: - clips
 
     /// Stream URLs are signed for the client's IP, so a new path invalidates all of them;
     /// a clip or a search that failed while offline gets its retry once a path is back.
@@ -30,7 +30,7 @@ extension AppDelegate {
                 }
             case .play(let videoID, let url, let position):
                 os_log("clip: %{public}@ from %{public}.1f s", videoID, position)
-                listenToSpotify()
+                listenToPlayer()
                 startStream(StreamTarget(url: url, position: position, stillID: videoID), animated: true)
             case .pause:
                 if stream != nil { wallpapers.forEach { $0.pause() } }

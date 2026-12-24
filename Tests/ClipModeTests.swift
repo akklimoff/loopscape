@@ -259,6 +259,28 @@ func clipModeTests() {
         expectEqual(mode.trackChanged(track("spotify:track:B", artist: "")), [])
     }
 
+    test("a Music track is searched and its missing position is filled in from the song so far") {
+        let clock = Clock()
+        let id = Track.musicID("F87C53CFB234CD7C")
+        func music(playing: Bool = true) -> Track {
+            Track(id: id, name: "Get Lucky", artist: "Daft Punk", duration: 248.4, position: 0,
+                  isPlaying: playing, reportsPosition: false)
+        }
+        var mode = ClipMode(isEnabled: true, now: { clock.now })
+        expectEqual(mode.trackChanged(music()), [.resolve(query(id), generation: 1)])
+        expectEqual(mode.player, .appleMusic)
+        clock.now += 2
+        expectEqual(mode.resolved(.found(videoID: "v", url: url), generation: 1),
+                    [.play(videoID: "v", url: url, position: 2 + ClipMode.startLead)])
+        mode.positionRead(60, trackID: id, at: clock.now)
+        clock.now += 5
+        expectEqual(mode.trackChanged(music(playing: false)), [.pause, .pauseTimeout(after: ClipMode.pauseLimit)])
+        clock.now += 5
+        expectEqual(mode.trackChanged(music()), [.resume])
+        clock.now += 1
+        expectEqual(mode.trackPosition, 66)
+    }
+
     test("a failed stream is re-resolved once, then left on the pack") {
         var mode = showing()
         expectEqual(mode.streamFailed(), [.resolve(query(), generation: 2)])

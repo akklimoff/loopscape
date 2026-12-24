@@ -128,7 +128,7 @@ extension AppDelegate {
     }
 
     func appendClipItems(to menu: NSMenu) {
-        let clips = NSMenuItem(title: Lang.t("Spotify clips", "Клипы из Spotify"),
+        let clips = NSMenuItem(title: Lang.t("Music clips", "Клипы к музыке"),
                                action: #selector(toggleClips), keyEquivalent: "")
         clips.target = self
         clips.state = clipMode.isEnabled ? .on : .off

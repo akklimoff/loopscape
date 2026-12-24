@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// The video's own soundtrack, decoded to the same mono rate as the Spotify recording.
+/// The video's own soundtrack, decoded to the same mono rate as the recording of the player.
 /// Blocking: it runs on the alignment queue next to the yt-dlp call that found the URL.
 enum ClipAudio {
     enum Failure: Error {

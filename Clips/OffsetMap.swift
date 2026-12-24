@@ -1,6 +1,6 @@
 import Foundation
 
-/// How much later each part of the song comes in its music video than in Spotify's
+/// How much later each part of the song comes in its music video than in the album
 /// recording. A video can cut or insert scenes mid-song, so the offset is kept per stretch:
 /// each one holds from where it was measured until the next.
 struct OffsetMap: Equatable {

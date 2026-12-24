@@ -36,7 +36,7 @@ struct ClipMode {
     static let backoff: TimeInterval = 15 * 60
     static let retryDelay: TimeInterval = 15
     /// A frozen frame reads as "the clip is paused" for a moment; past this it reads as a
-    /// broken wallpaper, and the pack is better until Spotify plays again.
+    /// broken wallpaper, and the pack is better until the song plays again.
     static let pauseLimit: TimeInterval = 10
     private enum Phase: Equatable {
         case idle
@@ -77,6 +77,7 @@ struct ClipMode {
     }
 
     var trackID: String? { track?.id }
+    var player: Player? { track?.player }
 
     /// Where in the clip the song is now, for lining a playing clip up with it; nil unless
     /// this track's clip is on screen and playing.
@@ -87,7 +88,7 @@ struct ClipMode {
     }
 
     /// Covers the clip still on screen while the next track resolves too, which has no
-    /// playback position of its own but must still follow Spotify's pause.
+    /// playback position of its own but must still follow the player's pause.
     var isClipPaused: Bool {
         clipOnScreen && track?.isPlaying == false
     }
@@ -113,6 +114,8 @@ struct ClipMode {
     mutating func trackChanged(_ new: Track?) -> [ClipEffect] {
         let sameTrack = new != nil && new?.id == track?.id
         let expected = track.map(position(of:))
+        var new = new
+        if sameTrack, let expected, new?.reportsPosition == false { new?.position = expected }
         track = new
         trackSeen = now()
         lastMoved = trackSeen
@@ -180,15 +183,14 @@ struct ClipMode {
         }
     }
 
-    /// Spotify posts nothing for a seek, so its own reading is the only way the extrapolation
+    /// The players post nothing for a seek, so their own reading is the only way the extrapolation
     /// learns that the song moved.
     mutating func positionRead(_ position: TimeInterval, trackID: String, at date: Date) {
         guard let track, track.id == trackID, track.isPlaying, date >= trackSeen else { return }
         if abs(position - (track.position + date.timeIntervalSince(trackSeen))) > Self.readingJump {
             lastMoved = date
         }
-        self.track = Track(id: track.id, name: track.name, artist: track.artist, duration: track.duration,
-                           position: position, isPlaying: true)
+        self.track?.position = position
         trackSeen = date
     }
 
@@ -204,7 +206,7 @@ struct ClipMode {
         return true
     }
 
-    /// Spotify sends nothing while it stays paused, so the timer armed by the pause asks
+    /// A player sends nothing while it stays paused, so the timer armed by the pause asks
     /// back; a newer event since then has armed its own.
     mutating func pauseTimedOut() -> [ClipEffect] {
         guard clipOnScreen, let track, !track.isPlaying,
@@ -256,10 +258,10 @@ struct ClipMode {
     /// Ads, podcast episodes and local files have no music video to find, and the matcher
     /// rejects every candidate for an empty artist, so none of them is worth a yt-dlp run.
     private static func query(for track: Track) -> TrackQuery? {
-        guard track.id.hasPrefix("spotify:track:"), !track.artist.isEmpty, track.duration > 0 else {
+        guard track.player != nil, !track.artist.isEmpty, track.duration > 0 else {
             return nil
         }
-        return TrackQuery(id: track.id, artist: track.artist, name: track.name,
+        return TrackQuery(id: track.id, artist: track.listedArtists, name: track.name,
                           seconds: Int(track.duration.rounded()))
     }
 
@@ -295,7 +297,7 @@ struct ClipMode {
         return position + offsets.offset(at: position) + (track.isPlaying ? lead : 0)
     }
 
-    /// Spotify reports the position only when something changes, so a playing track's
+    /// A position is reported only when something changes, if at all, so a playing track's
     /// position is extrapolated from the last event.
     private func position(of track: Track) -> TimeInterval {
         track.isPlaying ? track.position + now().timeIntervalSince(trackSeen) : track.position

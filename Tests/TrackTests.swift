@@ -51,6 +51,49 @@ func trackTests() {
         expectEqual(track?.position, 63)
     }
 
+    let music: [AnyHashable: Any] = [
+        "Album": "Mac and Devin Go to High School",
+        "Artist": "Snoop Dogg & Wiz Khalifa",
+        "Library PersistentID": NSNumber(value: Int64(-9197881482455157470)),
+        "Name": "Young, Wild & Free (feat. Bruno Mars)",
+        "PersistentID": NSNumber(value: Int64(-541465703678161540)),
+        "Player State": "Playing",
+        "Total Time": NSNumber(value: 207381),
+    ]
+
+    test("a playing Music event becomes a track with the ID Apple Events give") {
+        expectEqual(Track(musicInfo: music),
+                    Track(id: Track.musicID("F87C53CFB234CD7C"), name: "Young, Wild & Free (feat. Bruno Mars)",
+                          artist: "Snoop Dogg & Wiz Khalifa", duration: 207.381, position: 0,
+                          isPlaying: true, reportsPosition: false))
+        var short = music
+        short["PersistentID"] = NSNumber(value: Int64(0x0C6EBE272BA770B5))
+        expectEqual(Track(musicInfo: short)?.id, "apple-music:track:0C6EBE272BA770B5")
+    }
+
+    test("a Music stop, which says Playing without a name, is no track") {
+        expectEqual(Track(musicInfo: ["Player State": "Playing"]), nil)
+        expectEqual(Track(musicInfo: ["Player State": "Paused"]), nil)
+        var stopped = music
+        stopped["Player State"] = "Stopped"
+        expectEqual(Track(musicInfo: stopped), nil)
+    }
+
+    test("a track knows its player, and only songs have one") {
+        expectEqual(Track(musicInfo: music)?.player, .appleMusic)
+        expectEqual(Track(spotifyInfo: playing)?.player, .spotify)
+        var episode = playing
+        episode["Track ID"] = "spotify:episode:1"
+        expectEqual(Track(spotifyInfo: episode)?.player, nil)
+    }
+
+    test("Music's artists are listed the way Spotify lists them, Spotify's are left alone") {
+        expectEqual(Track(musicInfo: music)?.listedArtists, "Snoop Dogg, Wiz Khalifa")
+        var duo = playing
+        duo["Artist"] = "Simon & Garfunkel"
+        expectEqual(Track(spotifyInfo: duo)?.listedArtists, "Simon & Garfunkel")
+    }
+
     test("the menu title names the artist and the track") {
         let track = Track(id: "spotify:track:74rl89i6GlqWwOFVlBtEh9", name: "Младшая сестра",
                           artist: "Дора", duration: 222.223, position: 0, isPlaying: true)

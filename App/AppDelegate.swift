@@ -30,6 +30,7 @@ enum Key {
     static let minutes = "rotateMinutes"
     static let loginAsked = "loginItemDecided"
     static let paused = "paused"
+    /// Named when Spotify was the only player; renaming it would switch clips off for everyone.
     static let clips = "spotifyClips"
     static let curtain = "clipCurtain"
 }
@@ -98,7 +99,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var packWait = 0
     var clipSync = ClipSync()
     var syncToken = 0
-    var spotifyReadable = true
+    /// Players the user declined the Automation prompt for.
+    var unreadablePlayers: Set<Player> = []
+    var readablePlayer: Player? {
+        clipMode.player.flatMap { unreadablePlayers.contains($0) ? nil : $0 }
+    }
     let syncQueue = DispatchQueue(label: "com.aklimoff.loopscape.sync")
     var clipStore: ClipStore?
     let alignQueue = DispatchQueue(label: "com.aklimoff.loopscape.align")
@@ -133,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     var isPaused: Bool { defaults.bool(forKey: Key.paused) }
 
-    /// Spotify's pause holds a clip still the way the menu's Pause holds everything.
+    /// The player's pause holds a clip still the way the menu's Pause holds everything.
     var displaysAsleep = false
     let pathMonitor = NWPathMonitor()
     var terminationSignal: DispatchSourceSignal?
@@ -194,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         nowPlaying.onChange = { [weak self] track in
             guard let self else { return }
             os_log("now playing: %{public}@", track.map {
-                "\($0.menuTitle), \($0.isPlaying ? "playing" : "paused") at \(Int($0.position)) s"
+                "\($0.menuTitle), \($0.isPlaying ? "playing" : "paused")\($0.reportsPosition ? " at \(Int($0.position)) s" : "")"
             } ?? "nothing")
             self.apply(self.clipMode.trackChanged(track))
             self.refreshMenu()

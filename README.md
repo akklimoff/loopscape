@@ -1,7 +1,7 @@
 # Loopscape
 
 Live video wallpapers for macOS, on every display — and, from 2.0, the music video of
-whatever Spotify is playing, in step with the song.
+whatever Spotify or Apple Music is playing, in step with the song.
 
 macOS 26 (Tahoe) has no way to use your own video as a desktop wallpaper. The aerials
 catalog under `~/Library/Application Support/com.apple.wallpaper/aerials/` is no longer
@@ -17,7 +17,7 @@ loops a video in each.
 - **Video wallpapers on every display**, one window per screen, re-anchored on wake and
   display changes, paused while the displays sleep.
 - **Packs and rotation** — pick a clip from the menu or rotate every 5 / 15 / 30 / 60 minutes.
-- **Spotify clips** *(2.0)* — the playing track's music video becomes the wallpaper, streamed
+- **Music clips** *(2.0, Apple Music from 2.1)* — the playing track's music video becomes the wallpaper, streamed
   from YouTube and kept in sync with the song by ear. See below.
 - **Fabric transitions** *(2.0)* — every switch, pack to clip or pack to pack, passes behind
   a white fabric curtain: Silk, Loom, Fabric in the wind, Satin, or no animation.
@@ -96,8 +96,8 @@ disappears.
 ## Menu
 
 The status item is the entire interface: pick a pack, set the rotation interval (5 / 15 /
-30 / 60 minutes, or off), jump to the next one, pause, see the Spotify track, toggle
-**Spotify clips**, choose the **Transition**, open the wallpapers folder, toggle **Launch at
+30 / 60 minutes, or off), jump to the next one, pause, see the current track, toggle
+**Music clips**, choose the **Transition**, open the wallpapers folder, toggle **Launch at
 login**, quit. With an interval set, choosing a pack shows it now and restarts the countdown; with the
 interval off, whatever is showing is kept across restarts.
 
@@ -106,10 +106,12 @@ Settings under Login Items. Unchecking it there and in the menu are the same swi
 
 The UI is Russian when the system's primary language is Russian, English otherwise.
 
-## Spotify clips
+## Music clips
 
-With **Spotify clips** ticked in the menu, the track playing in the Spotify desktop app
-brings its music video onto every display, from where the track is. It is off by default.
+With **Music clips** ticked in the menu, the track playing in the Spotify desktop app or in
+Apple's Music app brings its music video onto every display, from where the track is. It is
+off by default. With both open, the one that started playing last counts, and when it pauses
+or stops the other takes over if it is still playing.
 
 - **Finding the video.** Loopscape searches YouTube for the official video and checks the
   candidates against the track: artist (in Latin or Cyrillic spelling), title, length, the
@@ -118,13 +120,13 @@ brings its music video onto every display, from where the track is. It is off by
 - **Streaming.** The video is streamed over HLS (VP9 up to 1440p where the Mac decodes it in
   hardware, H.264 otherwise) through one player shared by every display; nothing is
   downloaded.
-- **Following Spotify.** Pause pauses the video; after 10 seconds of pause the packs come
+- **Following the player.** Pause pauses the video; after 10 seconds of pause the packs come
   back until playback resumes. Skips, seeks and stops are followed; a track without a video
   brings the packs back.
 - **Staying in sync.** A music video rarely matches the album recording: an intro, a scene
-  without music, a cut. Loopscape reads Spotify's exact position, holds the video on its
+  without music, a cut. Loopscape reads the player's exact position, holds the video on its
   frame until the song gets there, and keeps it level by nudging its speed. On macOS 14.2 and
-  newer it also listens to what Spotify plays and finds that moment in the video's own
+  newer it also listens to what the player plays and finds that moment in the video's own
   soundtrack every few seconds, so offsets and mid-song pauses in the video are measured
   rather than guessed — and remembered for the next play.
 
@@ -136,11 +138,11 @@ brings its music video onto every display, from where the track is. It is off by
   folder and updates them every few days, since YouTube changes break older `yt-dlp`
   builds. The menu shows the download's progress. A `yt-dlp` installed with Homebrew
   (`brew install yt-dlp`) is used instead when present.
-- **Automation → Spotify**, asked on first use: Loopscape reads where Spotify is in the song.
-  It never controls playback.
-- **System Audio Recording** (macOS 14.2+), asked on first use: Loopscape listens to Spotify's
-  output only, keeps the last few seconds in memory and never saves or sends them. Declined,
-  clips still play, lined up by Spotify's position alone.
+- **Automation → Spotify** or **Music**, asked on first use of each: Loopscape reads where the
+  player is in the song. It never controls playback.
+- **System Audio Recording** (macOS 14.2+), asked on first use: Loopscape listens to the
+  player's output only, keeps the last few seconds in memory and never saves or sends them. Declined,
+  clips still play, lined up by the player's position alone.
 
 ### What is kept on disk
 
@@ -153,7 +155,7 @@ brings its music video onto every display, from where the track is. It is off by
 **Terms of service:** fetching video from YouTube through `yt-dlp` is against YouTube's
 terms of service. The feature ships switched off; turning it on is your call.
 
-**Limitation:** Spotify announces a track only on play, pause or skip, so a track that was
+**Limitation:** the players announce a track only on play, pause or skip, so a track that was
 already playing when Loopscape started shows up at the next such event.
 
 ## Lock screen
@@ -186,7 +188,7 @@ pack in `current.txt` one directory up.
   command line, the way the app does
 - `./make-dmg.sh` — the release disk image
 
-How Spotify clips work inside is described in [docs/spotify-clips.md](docs/spotify-clips.md);
+How music clips work inside is described in [docs/clips.md](docs/clips.md);
 changes per version are in [CHANGELOG.md](CHANGELOG.md).
 
 ## License

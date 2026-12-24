@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import os
 
-/// Keeps a copy of yt-dlp and deno in Application Support so that Spotify clips work without
+/// Keeps a copy of yt-dlp and deno in Application Support so that clips work without
 /// Homebrew. `bin/` holds a link per tool; yt-dlp is run through its link, which puts deno on
 /// the PATH beside it.
 final class ClipToolInstaller {

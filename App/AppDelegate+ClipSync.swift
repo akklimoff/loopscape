@@ -17,26 +17,26 @@ extension AppDelegate {
         }
     }
 
-    /// Spotify's own position is exact; the extrapolated one is the fallback when Spotify
-    /// does not answer or the user declined the Automation prompt.
+    /// The player's own position is exact; the extrapolated one is the fallback when it does
+    /// not answer or the user declined the Automation prompt.
     func syncClip() {
         guard let playback = streamPlayback, let trackID = clipMode.trackID,
               clipMode.trackPosition != nil, shouldPlay else { return scheduleSync(after: 3) }
-        guard spotifyReadable else { return lineUp(playback.session, trackTime: clipMode.trackPosition, source: "estimate") }
+        guard let player = readablePlayer else { return lineUp(playback.session, trackTime: clipMode.trackPosition, source: "estimate") }
         syncQueue.async { [weak self] in
-            let reading = SpotifyPosition.read()
+            let reading = PlayerPosition.read(player)
             DispatchQueue.main.async {
                 guard let self, self.streamPlayback?.session === playback.session else { return }
                 switch reading {
                 case .success(let reading) where reading.trackID == trackID:
                     self.clipMode.positionRead(reading.position, trackID: reading.trackID, at: reading.at)
-                    self.lineUp(playback.session, trackTime: self.clipMode.trackPosition, source: "Spotify")
+                    self.lineUp(playback.session, trackTime: self.clipMode.trackPosition, source: player.name)
                 case .failure(.denied):
-                    os_log("sync: Spotify declined Automation access — using the estimated position")
-                    self.spotifyReadable = false
+                    os_log("sync: no Automation access to %{public}@ — using the estimated position", player.name)
+                    self.unreadablePlayers.insert(player)
                     self.lineUp(playback.session, trackTime: self.clipMode.trackPosition, source: "estimate")
                 case .failure(.failed(let code)):
-                    os_log("sync: Spotify did not answer (%d)", code)
+                    os_log("sync: %{public}@ did not answer (%d)", player.name, code)
                     self.lineUp(playback.session, trackTime: self.clipMode.trackPosition, source: "estimate")
                 default:
                     self.lineUp(playback.session, trackTime: self.clipMode.trackPosition, source: "estimate")

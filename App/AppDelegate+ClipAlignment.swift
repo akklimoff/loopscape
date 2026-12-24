@@ -9,7 +9,7 @@ extension AppDelegate {
     // MARK: - clip alignment
 
     /// A music video often runs ahead of or behind the album recording (an intro, a cut), and
-    /// no clock can see that; listening to Spotify and finding what it played in the video's
+    /// no clock can see that; listening to the player and finding what it played in the video's
     /// soundtrack can. Checked every few seconds near where the clip is expected, so a cut
     /// mid-song is caught where it happens; what is measured is kept in clips.json.
     func startAligning(videoID: String) {
@@ -17,7 +17,7 @@ extension AppDelegate {
         alignToken += 1
         let token = alignToken
         unconfirmedOffset = nil
-        guard listenToSpotify() else { return }
+        guard listenToPlayer() else { return }
         if soundtrack?.videoID == videoID { return scheduleAlignCheck(videoID: videoID, token: token) }
         soundtrack = nil
         let cache = SoundtrackCache(directory: cachesDirectory.appendingPathComponent("soundtracks"))
@@ -49,14 +49,19 @@ extension AppDelegate {
     /// Started with the clip rather than at its first check, so the first check already has
     /// enough heard to place the clip.
     @discardableResult
-    func listenToSpotify() -> Bool {
+    func listenToPlayer() -> Bool {
         guard #available(macOS 14.2, *) else { return false }
-        guard listener == nil else { return true }
+        guard let player = clipMode.player else { return false }
+        if let current = listener as? PlayerAudio {
+            guard current.player != player else { return true }
+            current.stop()
+            listener = nil
+        }
         do {
-            listener = try SpotifyAudio.listen()
+            listener = try PlayerAudio.listen(to: player)
             return true
         } catch {
-            os_log("align: cannot listen to Spotify: %{public}@", String(describing: error))
+            os_log("align: cannot listen to %{public}@: %{public}@", player.name, String(describing: error))
             return false
         }
     }
@@ -64,7 +69,7 @@ extension AppDelegate {
     func stopAligning() {
         alignToken += 1
         guard #available(macOS 14.2, *) else { return }
-        (listener as? SpotifyAudio)?.stop()
+        (listener as? PlayerAudio)?.stop()
         listener = nil
     }
 
@@ -75,17 +80,17 @@ extension AppDelegate {
         }
     }
 
-    /// Spotify is read first: a seek during the stretch heard would otherwise go unseen until
+    /// The player is read first: a seek during the stretch heard would otherwise go unseen until
     /// the next sync, and the stretch would be placed against the wrong song position.
     func checkAlignment(videoID: String, token: Int) {
-        guard #available(macOS 14.2, *), let listener = listener as? SpotifyAudio,
+        guard #available(macOS 14.2, *), let listener = listener as? PlayerAudio,
               let bands = soundtrack?.bands, soundtrack?.videoID == videoID,
-              let trackID = clipMode.trackID, clipMode.trackPosition != nil, shouldPlay, spotifyReadable,
+              let trackID = clipMode.trackID, clipMode.trackPosition != nil, shouldPlay, let player = readablePlayer,
               let heard = listener.recent(seconds: Self.alignHearing) else {
             return scheduleAlignCheck(videoID: videoID, token: token)
         }
         syncQueue.async { [weak self] in
-            let reading = try? SpotifyPosition.read().get()
+            let reading = try? PlayerPosition.read(player).get()
             DispatchQueue.main.async {
                 guard let self, self.alignToken == token else { return }
                 guard let reading, reading.trackID == trackID else {
@@ -112,7 +117,7 @@ extension AppDelegate {
     /// Near the offset in force first; only a stretch that is not there is looked for across
     /// the whole soundtrack.
     @available(macOS 14.2, *)
-    static func place(_ heard: SpotifyAudio.Recording, from heardFrom: TimeInterval,
+    static func place(_ heard: PlayerAudio.Recording, from heardFrom: TimeInterval,
                               in soundtrack: [[Float]], offsets: OffsetMap) -> AudioAlign.Match? {
         let segment = AudioAlign.onsets(heard.samples, sampleRate: heard.sampleRate)
         if !offsets.points.isEmpty,
@@ -151,7 +156,7 @@ extension AppDelegate {
     /// is what lets the next play of the song jump at the right moment.
     func locateCut(to offset: TimeInterval, from previous: TimeInterval, near heardFrom: TimeInterval,
                            in bands: [[Float]], token: Int, completion: @escaping (TimeInterval?) -> Void) {
-        guard #available(macOS 14.2, *), let listener = listener as? SpotifyAudio,
+        guard #available(macOS 14.2, *), let listener = listener as? PlayerAudio,
               let heard = listener.recent(seconds: Self.cutSearch) ?? listener.recent(seconds: Self.alignHearing),
               let from = clipMode.songPosition(at: heard.startedAt) else { return completion(nil) }
         alignQueue.async { [weak self] in
@@ -168,7 +173,7 @@ extension AppDelegate {
                               videoID: String, peak: Float) {
         let before = clipMode.offsets
         guard clipMode.offsetMeasured(offset, at: position, trackID: trackID) else { return }
-        os_log("align: %{public}@ from %{public}.1f s runs %{public}.2f s behind Spotify (%{public}+.2f, peak %{public}.2f)",
+        os_log("align: %{public}@ from %{public}.1f s runs %{public}.2f s behind the song (%{public}+.2f, peak %{public}.2f)",
                videoID, position, offset, offset - before.offset(at: position), peak)
         guard clipMode.offsets != before, let store = clipStore else { return }
         let offsets = clipMode.offsets
@@ -181,11 +186,11 @@ extension AppDelegate {
     /// The clip waits on its frame until the song gets there, so it starts in step instead of
     /// wherever a seek of unknowable length happened to land.
     func held(_ session: StreamSession, at position: TimeInterval) {
-        guard spotifyReadable, let trackID = clipMode.trackID, clipMode.trackPosition != nil else {
+        guard let player = readablePlayer, let trackID = clipMode.trackID, clipMode.trackPosition != nil else {
             return release(session, at: position)
         }
         syncQueue.async { [weak self] in
-            let reading = try? SpotifyPosition.read().get()
+            let reading = try? PlayerPosition.read(player).get()
             DispatchQueue.main.async {
                 guard let self, self.streamPlayback?.session === session else { return }
                 if let reading, reading.trackID == trackID {
