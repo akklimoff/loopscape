@@ -122,7 +122,8 @@ or stops the other takes over if it is still playing.
   downloaded.
 - **Following the player.** Pause pauses the video; after 10 seconds of pause the packs come
   back until playback resumes. Skips, seeks and stops are followed; a track without a video
-  brings the packs back.
+  brings the packs back. With no packs installed, your own wallpaper shows instead, and
+  Loopscape never changes it.
 - **Staying in sync.** A music video rarely matches the album recording: an intro, a scene
   without music, a cut. Loopscape reads the player's exact position, holds the video on its
   frame until the song gets there, and keeps it level by nudging its speed. On macOS 14.2 and

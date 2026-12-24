@@ -65,7 +65,7 @@ extension AppDelegate {
 
         let still = stillsDirectory.appendingPathComponent("\(target.stillID).jpg")
         let cached = FileManager.default.fileExists(atPath: still.path)
-        if cached { syncDesktopPicture(still: still) }
+        if cached { syncClipStill(still) }
         StreamStill.firstFrame(of: player,
                                isPositioned: { [weak session] in session?.isPositioned ?? false }) { [weak self, weak session] frame in
             guard let self, let session, self.streamPlayback?.session === session else { return }
@@ -73,7 +73,7 @@ extension AppDelegate {
             os_log("stream: first frame after %{public}.2f s, still %{public}@",
                    Date().timeIntervalSince(started),
                    frame == nil ? "none, timed out" : cached ? "cached" : written ? "written" : "not written")
-            if written { self.syncDesktopPicture(still: still) }
+            if written { self.syncClipStill(still) }
             self.awaitingFirstFrame = false
             self.settleCurtain()
             if frame != nil {

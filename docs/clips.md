@@ -53,7 +53,8 @@ runs on, so never under a running copy.
 3. The curtain covers the screen while the stream starts behind it. The stream seeks to
    where the song will be once it is ready, plus a lead, and holds there.
 4. The first frame arrives, the still is written for the desktop picture, the curtain
-   reveals the clip.
+   reveals the clip. With no packs installed the desktop picture is left alone, since nothing
+   would paint over the still afterwards.
 
 ## Where Music differs from Spotify
 

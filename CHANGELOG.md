@@ -8,6 +8,8 @@
 - The menu item is now **Music clips**; the setting carries over.
 - Wallpaper windows no longer stay on screen, black, after they are closed on macOS 26 — seen
   when a song ended with no packs installed.
+- With no packs installed, the desktop picture is left alone. A clip used to leave its still
+  there for good, in place of your own wallpaper.
 
 ## 2.0
 

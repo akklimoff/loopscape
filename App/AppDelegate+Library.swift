@@ -164,6 +164,14 @@ extension AppDelegate {
         syncDesktopPicture(still: still)
     }
 
+    /// Only a pack's poster ever paints over a clip's still. With no packs it would stay behind
+    /// after the song, and the user's own wallpaper cannot be put back: a photo shuffle or an
+    /// aerial has no URL to remember.
+    func syncClipStill(_ still: URL) {
+        guard !packs.isEmpty else { return }
+        syncDesktopPicture(still: still)
+    }
+
     func syncDesktopPicture(still: URL) {
         desktopStill = still
         let imageOptions: [NSWorkspace.DesktopImageOptionKey: Any] = [
