@@ -96,10 +96,19 @@ func ytDlpTests() {
     }
 
     test("without a VP9 decoder only H.264 is asked for") {
-        let h264 = "bv[vcodec^=avc1][height>=480][height<=1080][protocol^=m3u8]"
-        expectEqual(YtDlp.format(allowingVP9: false), h264)
-        expectEqual(YtDlp.format(allowingVP9: true),
-                    "bv[vcodec^=vp09][height>=480][height<=1440][protocol^=m3u8]/" + h264)
+        let size = "[height>=480][height<=1440][protocol^=m3u8]"
+        expectEqual(YtDlp.format(allowingVP9: false), "bv[vcodec^=avc1]" + size)
+        expectEqual(YtDlp.format(allowingVP9: true), "bv[vcodec~='^(vp09|avc1)']" + size)
+    }
+
+    test("a stream's size is read as the lines of a 16:9 frame") {
+        func lines(_ size: String) throws -> Int {
+            try YtDlp.parseSizedStream(Data("\(size)\nhttps://example.com/v.m3u8\n".utf8), now: Date()).lines
+        }
+        expectEqual(try lines("854 480"), 480)
+        expectEqual(try lines("1920 800"), 1080)
+        expectEqual(try lines("1440 1080"), 1080)
+        expectEqual(try lines("NA NA"), 1080)
     }
 
     test("terminateRunning stops a yt-dlp run in flight") {

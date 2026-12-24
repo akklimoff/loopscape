@@ -22,15 +22,15 @@ final class ClipResolver {
     static let refusalPause: TimeInterval = 5 * 60
 
     /// Each attempt is a yt-dlp run of a few seconds, and the song is playing meanwhile.
-    static let standInAttempts = 3
+    static let attempts = 3
     static let calmPenalty = 2
+    static let blurPenalty = 2
 
     /// Whether a track without a music video gets the closest thing to one.
     var findsSimilar = false
 
     private let store: ClipStore
     private let source: ClipSource
-    private let motion: ([String]) -> [String: Double]
     private let now: () -> Date
     /// Kept in memory only: a googlevideo URL is signed for the client's IP, so one saved
     /// before a network change would fail to play after it.
@@ -38,11 +38,9 @@ final class ClipResolver {
     private var formatMisses: [String: Date] = [:]
     private(set) var refusedUntil: Date?
 
-    init(store: ClipStore, source: ClipSource, motion: @escaping ([String]) -> [String: Double] = VideoFrames.motion,
-         now: @escaping () -> Date = Date.init) {
+    init(store: ClipStore, source: ClipSource, now: @escaping () -> Date = Date.init) {
         self.store = store
         self.source = source
-        self.motion = motion
         self.now = now
     }
 
@@ -80,25 +78,17 @@ final class ClipResolver {
 
         let candidates = try ask { try source.search(ClipMatching.searchQuery(for: track)) }
         guard !candidates.isEmpty else { throw ClipError.toolFailed("empty search result") }
-        // What to remember if no stand-in is found: a video short of formats may get them back.
-        var fallback = known ?? ClipStore.Entry.none
-        if known == nil,
-           let picked = ClipMatching.pick(for: track, from: Array(candidates.prefix(ClipMatching.pickDepth))),
-           !findsSimilar || !isStill(picked.id) {
-            switch try attempt(picked.id) {
-            case .playable(let stream):
-                store.record(.video(picked.id), for: track.id)
-                return found(picked.id, stream, for: track)
-            case .noFormat: fallback = .video(picked.id)
-            case .unplayable: break
-            }
-            failed = picked.id
+        let picked = known == nil
+            ? ClipMatching.pick(for: track, from: Array(candidates.prefix(ClipMatching.pickDepth)))?.id : nil
+        if let choice = try choose(for: track, from: candidates, picked: picked, except: failed) {
+            store.record(.video(choice.videoID), for: track.id, similar: choice.isStandIn)
+            return found(choice.videoID, choice.stream, for: track)
         }
-        if findsSimilar, let (videoID, stream) = try standIn(for: track, from: candidates, except: failed) {
-            store.record(.video(videoID), for: track.id, similar: true)
-            return found(videoID, stream, for: track)
+        if let picked, isMissingFormat(picked) {
+            store.record(.video(picked), for: track.id)
+        } else if known == nil {
+            store.record(.none, for: track.id, similar: findsSimilar)
         }
-        if known == nil { store.record(fallback, for: track.id, similar: findsSimilar && fallback == .none) }
         return .none
     }
 
@@ -106,26 +96,88 @@ final class ClipResolver {
         .stream(videoID: videoID, url: stream.url, offsets: store.offsets(for: track.id) ?? OffsetMap())
     }
 
-    /// A still picture is no better than the wallpaper it would cover, so covers are dropped,
-    /// and a lyric sheet over a photograph gives way to anything about as good that moves.
-    private func standIn(for track: TrackQuery, from candidates: [Candidate],
-                         except failed: String?) throws -> (String, ClipStream)? {
-        let similar = ClipMatching.similar(for: track, from: candidates).filter { $0.id != failed }
-        let motion = self.motion(similar.map(\.id))
-        let ranked = similar.compactMap { id, points -> (id: String, points: Int)? in
-            let change = motion[id] ?? .infinity
-            guard change >= VideoFrames.stillBelow else { return nil }
-            return (id, change < VideoFrames.calmBelow ? points - Self.calmPenalty : points)
-        }.rankedByPoints()
-        for (videoID, _) in ranked.prefix(Self.standInAttempts) {
-            if case .playable(let stream) = try attempt(videoID) { return (videoID, stream) }
+    private struct Choice {
+        let videoID: String
+        let stream: ClipStream
+        var isStandIn = false
+    }
+
+    /// The picked video as it is when it is sharp; otherwise the sharpest upload of the clip, and
+    /// failing any clip, the best stand-in. Previews are asked about first, since every stream
+    /// looked up is a yt-dlp run.
+    private func choose(for track: TrackQuery, from candidates: [Candidate],
+                        picked: String?, except failed: String?) throws -> Choice? {
+        var clips: [String] = []
+        var isBlurry = false
+        if let picked, !findsSimilar || !isStill(picked) {
+            clips = [picked]
+            isBlurry = source.blurry(among: clips).contains(picked)
+            if !isBlurry {
+                let choice = try sharpest(of: clips)
+                if let choice, choice.stream.lines >= ClipStream.fullHD { return choice }
+                if choice == nil { clips = [] }
+            }
         }
-        return nil
+
+        let similar = findsSimilar ? standIns(for: track, from: candidates, except: failed) : []
+        if let picked {
+            let qualified = ClipMatching.qualified(for: track, from: candidates).map(\.id)
+            var others = qualified
+            // A stranger's upload is worth more than a blur, not more than a clear 720p.
+            if isBlurry || clips.isEmpty { others += similar.filter(\.isClip).map(\.id).filter { !qualified.contains($0) } }
+            others.removeAll { $0 == picked }
+            let blurry = source.blurry(among: others)
+            let motion = findsSimilar ? source.motion(of: others) : [:]
+            others.removeAll { blurry.contains($0) || motion[$0] ?? .infinity < VideoFrames.stillBelow }
+            clips = isBlurry ? others.prefix(Self.attempts - 1) + clips : clips + others
+            if var choice = try sharpest(of: clips) {
+                choice.isStandIn = choice.videoID != picked && !qualified.contains(choice.videoID)
+                return choice
+            }
+        }
+        var choice = try sharpest(of: similar.map(\.id))
+        choice?.isStandIn = true
+        return choice
+    }
+
+    /// The first in full HD, or else the best there is.
+    private func sharpest(of videoIDs: [String]) throws -> Choice? {
+        var best: Choice?
+        for videoID in videoIDs.prefix(Self.attempts) {
+            do {
+                guard case .playable(let stream) = try attempt(videoID) else { continue }
+                if stream.lines > best?.stream.lines ?? 0 { best = Choice(videoID: videoID, stream: stream) }
+                if stream.lines >= ClipStream.fullHD { break }
+            } catch {
+                guard best != nil else { throw error }
+                break
+            }
+        }
+        return best
+    }
+
+    /// A still picture is no better than the wallpaper it would cover, so covers are dropped;
+    /// a lyric sheet over a photograph and a blur give way to anything about as good.
+    private func standIns(for track: TrackQuery, from candidates: [Candidate], except failed: String?) -> [Ranked] {
+        let similar = ClipMatching.similar(for: track, from: candidates).filter { $0.id != failed }
+        let motion = source.motion(of: similar.map(\.id))
+        let blurry = source.blurry(among: similar.map(\.id))
+        return similar.compactMap { candidate -> Ranked? in
+            var candidate = candidate
+            let change = motion[candidate.id] ?? .infinity
+            guard change >= VideoFrames.stillBelow else { return nil }
+            if change < VideoFrames.calmBelow {
+                candidate.points -= Self.calmPenalty
+                candidate.isClip = false
+            }
+            if blurry.contains(candidate.id) { candidate.points -= Self.blurPenalty }
+            return candidate
+        }.bestFirst()
     }
 
     /// The artist's own upload can pass for a clip and be the cover all the same.
     private func isStill(_ videoID: String) -> Bool {
-        motion([videoID])[videoID].map { $0 < VideoFrames.stillBelow } ?? false
+        source.motion(of: [videoID])[videoID].map { $0 < VideoFrames.stillBelow } ?? false
     }
 
     private enum Attempt {

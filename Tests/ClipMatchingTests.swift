@@ -226,6 +226,11 @@ func matchingTests() {
         expectEqual(similar("Castles", first, second), ["1", "2"])
     }
 
+    test("a plain frame says nothing about the video") {
+        expect(VideoFrames.isBlank([UInt8](repeating: 128, count: 4)))
+        expect(!VideoFrames.isBlank([10, 60, 128, 200]))
+    }
+
     test("three equal frames are a still picture") {
         let dark = [UInt8](repeating: 10, count: 4), light = [UInt8](repeating: 60, count: 4)
         expectEqual(VideoFrames.change(between: [dark, dark, dark]), 0)

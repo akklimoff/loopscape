@@ -6,6 +6,8 @@ private final class FakeSource: ClipSource {
     var searchError: ClipError?
     /// Overrides `streamResult` for single videos.
     var streams: [String: Result<ClipStream, ClipError>] = [:]
+    var changes: [String: Double] = [:]
+    var small: Set<String> = []
     private(set) var searches: [String] = []
     private(set) var streamRequests: [String] = []
 
@@ -19,6 +21,9 @@ private final class FakeSource: ClipSource {
         streamRequests.append(videoID)
         return try (streams[videoID] ?? streamResult).get()
     }
+
+    func motion(of videoIDs: [String]) -> [String: Double] { changes.filter { videoIDs.contains($0.key) } }
+    func blurry(among videoIDs: [String]) -> Set<String> { small.intersection(videoIDs) }
 }
 
 func resolverTests() {
@@ -213,7 +218,8 @@ func resolverTests() {
     let playable = Result<ClipStream, ClipError>.success(ClipStream(url: url, expires: start + 3600))
 
     func makeSimilar(_ store: ClipStore, _ source: FakeSource, motion: [String: Double] = [:]) -> ClipResolver {
-        let resolver = ClipResolver(store: store, source: source, motion: { _ in motion }, now: { start })
+        source.changes = motion
+        let resolver = ClipResolver(store: store, source: source, now: { start })
         resolver.findsSimilar = true
         return resolver
     }
@@ -294,7 +300,7 @@ func resolverTests() {
         source.candidates = [official]
         source.streamResult = .success(ClipStream(url: url, expires: start + 7200))
         var clock = start
-        let resolver = ClipResolver(store: store, source: source, motion: { _ in [:] }, now: { clock })
+        let resolver = ClipResolver(store: store, source: source, now: { clock })
         _ = try resolver.resolve(track)
         let missed = TrackQuery(id: "spotify:track:2", artist: "a", name: "b", seconds: 100)
         store.record(.none, for: missed.id)
@@ -330,7 +336,7 @@ func resolverTests() {
         let source = FakeSource()
         source.candidates = [official]
         source.streamResult = .failure(.refused)
-        let resolver = ClipResolver(store: store, source: source, motion: { _ in [:] }, now: { start })
+        let resolver = ClipResolver(store: store, source: source, now: { start })
         do {
             _ = try resolver.resolve(track)
             expect(false, "expected a refusal")
@@ -339,5 +345,55 @@ func resolverTests() {
         source.streamResult = .success(ClipStream(url: url, expires: start + 3600))
         resolver.forgetAllStreams()
         expectEqual(try resolver.resolve(track), .stream(videoID: "dQw4w9WgXcQ", url: url))
+    }
+
+    func upload(_ id: String, title: String = "Rick Astley - Never Gonna Give You Up", channel: String = "Rick Astley") -> Candidate {
+        Candidate(id: id, title: title, channel: channel, duration: 213, isVerified: channel == "Rick Astley")
+    }
+    func sized(lines: Int) -> Result<ClipStream, ClipError> {
+        .success(ClipStream(url: url, expires: start + 3600, lines: lines))
+    }
+
+    test("a blurry upload gives way to a sharp one of the same clip") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.candidates = [official, upload("hd")]
+        source.small = ["dQw4w9WgXcQ"]
+        source.streams = ["dQw4w9WgXcQ": sized(lines: 480), "hd": sized(lines: 1080)]
+        let resolver = ClipResolver(store: store, source: source, now: { start })
+        expectEqual(try resolver.resolve(track), .stream(videoID: "hd", url: url))
+        expectEqual(source.streamRequests, ["hd"])
+        expectEqual(store.lookup(track.id), .video("hd"))
+    }
+
+    test("short of 1080p the sharpest upload is taken, and a sharp clip is not second-guessed") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.candidates = [official, upload("a"), upload("b")]
+        source.streams = ["dQw4w9WgXcQ": sized(lines: 720), "a": sized(lines: 480), "b": sized(lines: 900)]
+        expectEqual(try ClipResolver(store: store, source: source, now: { start }).resolve(track), .stream(videoID: "b", url: url))
+
+        let (other, _) = try makeStore()
+        source.streams["dQw4w9WgXcQ"] = sized(lines: 1080)
+        expectEqual(try ClipResolver(store: other, source: source, now: { start }).resolve(track), .stream(videoID: "dQw4w9WgXcQ", url: url))
+        expectEqual(source.streamRequests, ["dQw4w9WgXcQ", "a", "b", "dQw4w9WgXcQ"])
+    }
+
+    test("a blurry clip still beats sharp lyrics, and stands when nothing else plays") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.candidates = [official, lyrics]
+        source.small = ["dQw4w9WgXcQ"]
+        source.streams = ["dQw4w9WgXcQ": sized(lines: 480), "lyrics": sized(lines: 1080)]
+        expectEqual(try makeSimilar(store, source).resolve(track), .stream(videoID: "dQw4w9WgXcQ", url: url))
+        expectEqual(store.lookup(track.id), .video("dQw4w9WgXcQ"))
+    }
+
+    test("a refusal midway keeps the clip already found") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.candidates = [official, upload("a")]
+        source.streams = ["dQw4w9WgXcQ": sized(lines: 720), "a": .failure(.toolFailed("not a bot?"))]
+        expectEqual(try ClipResolver(store: store, source: source, now: { start }).resolve(track), .stream(videoID: "dQw4w9WgXcQ", url: url))
     }
 }

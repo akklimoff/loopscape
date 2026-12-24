@@ -59,6 +59,16 @@ runs on, so never under a running copy.
    reveals the clip. With no packs installed the desktop picture is left alone, since nothing
    would paint over the still afterwards.
 
+## Sharpness
+
+A clip in 1080p or above is taken as it is. YouTube has a large preview (`maxresdefault.jpg`) only
+for videos of 720p and up, so a blurry pick is noticed without a `yt-dlp` run; other uploads that
+qualify as the clip are then tried first. Up to three are looked up: the first in 1080p wins, or
+else the sharpest. A blurry clip still beats a sharp lyric video. Within a video, `yt-dlp` puts
+resolution before codec, since some have 1080p in H.264 only.
+
+A mapping in `clips.json` is final, whatever its resolution; delete the entry to search again.
+
 ## Similar video
 
 With the option on, a track `ClipMatching.pick` finds nothing for goes on, before the music
@@ -67,9 +77,9 @@ scene is considered, to
 title or channel one of its artists; covers, remixes, karaoke and the like stay out, while live
 takes and lyric videos only rank lower. `VideoFrames` then compares the three preview frames
 YouTube keeps of every video (`i.ytimg.com/vi/<id>/1.jpg` to `3.jpg`): no change means an album
-cover, which is dropped, little change means text over a photograph, which loses two points. Up to
-three candidates are tried for a stream. A clip `pick` chose that turns out to be a cover, gone or
-without a format at 480p gives way the same way.
+cover, which is dropped, little change means text over a photograph, which loses two points. Plain
+grey frames mean YouTube has none and decide nothing. A clip `pick` chose that turns out to be a
+cover, gone or without a format at 480p gives way the same way.
 
 `clips.json` marks what was found or missed this way with `"similar": true`. Switching the option
 on makes older misses count as unknown, so they are searched again; switching it off does the same

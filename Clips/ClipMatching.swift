@@ -195,6 +195,13 @@ enum ClipMatching {
         return top
     }
 
+    /// Every candidate that would do for `pick`, best first.
+    static func qualified(for track: TrackQuery, from candidates: [Candidate]) -> [Ranked] {
+        candidates.compactMap { candidate in
+            score(candidate, for: track).map { Ranked(id: candidate.id, points: $0) }
+        }.bestFirst()
+    }
+
     /// Somebody else's take on the song, or not the song at all. Words like "live" and "lyrics"
     /// only rank a stand-in lower, since it is still the song being sung.
     private static let unrelatedWords = [
@@ -215,13 +222,13 @@ enum ClipMatching {
     /// Stand-ins for a track `pick` found nothing for, best first: the title must name the song,
     /// and the title or the channel at least one of its artists. A word from the track's own
     /// name is never held against a candidate, so a live recording can bring its live video.
-    static func similar(for track: TrackQuery, from candidates: [Candidate]) -> [(id: String, points: Int)] {
+    static func similar(for track: TrackQuery, from candidates: [Candidate]) -> [Ranked] {
         let name = normalize(cleanTrackName(track.name))
         let fullName = " \(normalize(track.name)) "
         let artists = (track.artist.components(separatedBy: ", ") + [track.artist])
             .map(normalize).filter { !$0.isEmpty }
 
-        func points(_ candidate: Candidate) -> Int? {
+        func rank(_ candidate: Candidate) -> Ranked? {
             guard let duration = candidate.duration else { return nil }
             if track.seconds > 0 {
                 guard (0.5...2.0).contains(duration / Double(track.seconds)) else { return nil }
@@ -245,11 +252,11 @@ enum ClipMatching {
             if candidate.isVerified { points += 1 }
             if track.seconds > 0, abs(duration - Double(track.seconds)) <= 10 { points += 2 }
             if title.contains(fullName) { points += 1 }
-            return points - (weakerWords.filter { has($0.word) }.map(\.penalty).max() ?? 0)
+            let penalty = weakerWords.filter { has($0.word) }.map(\.penalty).max() ?? 0
+            return Ranked(id: candidate.id, points: points - penalty, isClip: penalty == 0)
         }
 
-        return candidates.compactMap { candidate in points(candidate).map { (candidate.id, $0) } }
-            .rankedByPoints()
+        return candidates.compactMap(rank).bestFirst()
     }
 
     private static func channelMatch(_ channel: String, artist: String) -> ChannelMatch {
@@ -261,9 +268,16 @@ enum ClipMatching {
     }
 }
 
-extension Array where Element == (id: String, points: Int) {
-    /// Best first; equals keep YouTube's order, which `sorted` alone does not promise.
-    func rankedByPoints() -> Self {
+struct Ranked: Equatable {
+    let id: String
+    var points: Int
+    /// False for a live take, a lyric video and the like.
+    var isClip = true
+}
+
+extension Array where Element == Ranked {
+    /// Equals keep YouTube's order, which `sorted` alone does not promise.
+    func bestFirst() -> Self {
         enumerated()
             .sorted { ($1.element.points, $0.offset) < ($0.element.points, $1.offset) }
             .map(\.element)

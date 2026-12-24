@@ -11,13 +11,26 @@ enum ClipError: Error, Equatable {
 }
 
 struct ClipStream: Equatable {
+    static let fullHD = 1080
+
     let url: URL
     let expires: Date
+    /// Picture height as a 16:9 frame would have it: a 1920×800 film is as sharp as 1080p.
+    var lines = ClipStream.fullHD
 }
 
 protocol ClipSource {
     func search(_ query: String) throws -> [Candidate]
     func stream(videoID: String) throws -> ClipStream
+    /// How much the picture changes over each video; one it cannot tell for is left out.
+    func motion(of videoIDs: [String]) -> [String: Double]
+    /// Those of the videos known to stop short of 720p.
+    func blurry(among videoIDs: [String]) -> Set<String>
+}
+
+extension ClipSource {
+    func motion(of videoIDs: [String]) -> [String: Double] { VideoFrames.motion(of: videoIDs) }
+    func blurry(among videoIDs: [String]) -> Set<String> { VideoFrames.blurry(among: videoIDs) }
 }
 
 struct YtDlp: ClipSource {
@@ -29,10 +42,12 @@ struct YtDlp: ClipSource {
     /// to its first frame against ~1.9 s. No AV1: no hardware decoder before M3. HLS only: the
     /// https DASH variants take ~14 s to start and report a doubled duration.
     static func format(allowingVP9: Bool) -> String {
-        let h264 = "bv[vcodec^=avc1][height>=\(minimumHeight)][height<=1080][protocol^=m3u8]"
-        guard allowingVP9 else { return h264 }
-        return "bv[vcodec^=vp09][height>=\(minimumHeight)][height<=1440][protocol^=m3u8]/" + h264
+        let codecs = allowingVP9 ? "[vcodec~='^(vp09|avc1)']" : "[vcodec^=avc1]"
+        return "bv\(codecs)[height>=\(minimumHeight)][height<=1440][protocol^=m3u8]"
     }
+
+    /// Resolution before codec: some videos have 1080p in H.264 only and VP9 far below it.
+    static let formatOrder = "res,vcodec:vp9"
 
     /// VP9 was only measured on an M1 Max; a Mac that cannot decode it would show a black
     /// wallpaper with no error at all. VideoToolbox answers false until the supplemental
@@ -82,9 +97,9 @@ struct YtDlp: ClipSource {
     }
 
     func stream(videoID: String) throws -> ClipStream {
-        let output = try run(["-f", format, "--print", "url",
-                              "https://www.youtube.com/watch?v=\(videoID)"])
-        return try YtDlp.parseStream(output, now: now())
+        let output = try run(["-f", format, "-S", YtDlp.formatOrder, "--print", "%(width)s %(height)s",
+                              "--print", "url", "https://www.youtube.com/watch?v=\(videoID)"])
+        return try YtDlp.parseSizedStream(output, now: now())
     }
 
     /// The smallest m4a is plenty for finding onsets and downloads in about a second.
@@ -109,6 +124,15 @@ struct YtDlp: ClipSource {
             throw ClipError.toolFailed("unexpected output: \(line.prefix(200))")
         }
         return ClipStream(url: url, expires: expiry(of: url) ?? now.addingTimeInterval(3600))
+    }
+
+    static func parseSizedStream(_ data: Data, now: Date) throws -> ClipStream {
+        let lines = data.split(separator: UInt8(ascii: "\n"), maxSplits: 1)
+        guard lines.count == 2 else { return try parseStream(data, now: now) }
+        var stream = try parseStream(Data(lines[1]), now: now)
+        let size = String(decoding: lines[0], as: UTF8.self).split(separator: " ").compactMap { Int($0) }
+        if size.count == 2 { stream.lines = max(size[1], size[0] * 9 / 16) }
+        return stream
     }
 
     static func failure(from complaint: String) -> ClipError {
