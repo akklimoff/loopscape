@@ -114,6 +114,8 @@ final class ScreenWallpaper {
         view.playerLayer.player = nil
         player.pause()
         looper = nil
+        // macOS 26 keeps a stationary window on screen after it is ordered out and closed.
+        window.collectionBehavior = []
         window.orderOut(nil)
         window.close()
     }
