@@ -185,4 +185,50 @@ func matchingTests() {
                               duration: 214, isVerified: true)
         expectEqual(ClipMatching.score(cover, for: track), nil)
     }
+
+    let stream = Candidate(id: "s", title: "Freya Ridings - Castles (Live)", channel: "fan", duration: 200, isVerified: false)
+    func similar(_ name: String, _ candidates: Candidate...) -> [String] {
+        let track = TrackQuery(id: "t", artist: "Freya Ridings, Arcane", name: name, seconds: 200)
+        return ClipMatching.similar(for: track, from: candidates).map(\.id)
+    }
+
+    test("similar: a video crediting some of the listed artists beats the rest of the page") {
+        let fixture = try loadFixture("sad-story")
+        let ranked = ClipMatching.similar(for: fixture.track, from: fixture.candidates).map(\.id)
+        expectEqual(ranked.first, "8GotXeCwUnc")
+        expect(!ranked.contains("tRVOm8AvReU"), "a refix is another song")
+    }
+
+    test("similar: with no video at all, the artist's own upload comes first") {
+        let fixture = try loadFixture("i-will-remember-you")
+        let ranked = ClipMatching.similar(for: fixture.track, from: fixture.candidates).map(\.id)
+        expectEqual(ranked.first, "-Hm8PSnSGyE")
+        expect(!ranked.contains("ltdmNfXMljY"), "somebody else's song of the same name")
+    }
+
+    test("similar: a stranger's song, a cover and another title are left out") {
+        expectEqual(similar("Castles",
+                            Candidate(id: "a", title: "Castles (Official Video)", channel: "Somebody", duration: 200, isVerified: true),
+                            Candidate(id: "b", title: "Freya Ridings - Castles (cover)", channel: "fan", duration: 200, isVerified: false),
+                            Candidate(id: "c", title: "Freya Ridings - Lost Without You", channel: "Freya Ridings", duration: 200, isVerified: true),
+                            Candidate(id: "d", title: "Freya Ridings - Castles 10 hours", channel: "fan", duration: 36_000, isVerified: false)), [])
+    }
+
+    test("similar: a word in the track's own name is not held against a video") {
+        let studio = Candidate(id: "v", title: "Freya Ridings - Castles", channel: "fan", duration: 200, isVerified: false)
+        expectEqual(similar("Castles", stream, studio), ["v", "s"])
+        expectEqual(similar("Castles (Live)", stream, studio), ["s", "v"])
+    }
+
+    test("similar: equals keep YouTube's order") {
+        let first = Candidate(id: "1", title: "Freya Ridings - Castles", channel: "x", duration: 200, isVerified: false)
+        let second = Candidate(id: "2", title: "Freya Ridings - Castles", channel: "y", duration: 200, isVerified: false)
+        expectEqual(similar("Castles", first, second), ["1", "2"])
+    }
+
+    test("three equal frames are a still picture") {
+        let dark = [UInt8](repeating: 10, count: 4), light = [UInt8](repeating: 60, count: 4)
+        expectEqual(VideoFrames.change(between: [dark, dark, dark]), 0)
+        expectEqual(VideoFrames.change(between: [dark, dark, light]), 50)
+    }
 }

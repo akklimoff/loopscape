@@ -133,7 +133,14 @@ extension AppDelegate {
         clips.target = self
         clips.state = clipMode.isEnabled ? .on : .off
         menu.addItem(clips)
-        guard clipMode.isEnabled, !hasClipTools else { return }
+        guard clipMode.isEnabled else { return }
+        let similar = NSMenuItem(title: Lang.t("Similar video when there is no clip", "Похожее видео, если клипа нет"),
+                                 action: #selector(toggleSimilarClips), keyEquivalent: "")
+        similar.target = self
+        similar.indentationLevel = 1
+        similar.state = defaults.bool(forKey: Key.similarClips) ? .on : .off
+        menu.addItem(similar)
+        guard !hasClipTools else { return }
         let hint: NSMenuItem
         switch clipTools.state {
         case .installing(let percent) where percent >= 100:
@@ -283,6 +290,14 @@ extension AppDelegate {
         defaults.set(enabled, forKey: Key.clips)
         apply(clipMode.setEnabled(enabled))
         prepareClipTools()
+        refreshMenu()
+    }
+
+    @objc func toggleSimilarClips() {
+        let enabled = !defaults.bool(forKey: Key.similarClips)
+        defaults.set(enabled, forKey: Key.similarClips)
+        if let resolver { clipQueue.async { resolver.findsSimilar = enabled } }
+        if enabled { apply(clipMode.searchAgain()) }
         refreshMenu()
     }
 

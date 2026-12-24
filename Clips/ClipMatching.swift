@@ -39,6 +39,8 @@ struct Candidate: Equatable, Decodable {
 
 enum ClipMatching {
     static let threshold = 3
+    /// How far down YouTube's ranking `pick` looks; stand-ins may come from the whole page.
+    static let pickDepth = 5
 
     private static let videoMarkers = [
         "music video", "официальный клип", "video oficial", "clip officiel", "videoclip", "official mv",
@@ -193,11 +195,77 @@ enum ClipMatching {
         return top
     }
 
+    /// Somebody else's take on the song, or not the song at all. Words like "live" and "lyrics"
+    /// only rank a stand-in lower, since it is still the song being sung.
+    private static let unrelatedWords = [
+        "karaoke", "караоке", "cover", "кавер", "reaction", "реакция", "slowed", "reverb", "sped up",
+        "nightcore", "8d", "instrumental", "минус", "remix", "refix", "mashup", "parody", "пародия", "full album",
+        "teaser", "trailer", "behind the scenes", "making of", "hour", "hours", "tutorial", "lesson",
+        "chords", "аккорды",
+    ].map(normalize)
+
+    private static let weakerWords: [(word: String, penalty: Int)] = [
+        ("lyric", 2), ("lyrics", 2), ("текст", 2), ("live", 2), ("concert", 2), ("концерт", 2),
+        ("festival", 2), ("acoustic", 2), ("audio", 3),
+    ].map { (normalize($0.0), $0.1) }
+
+    private static let homemadeMarkers = ["clip", "клип", "mv", "visualizer", "performance video"]
+        .map(normalize)
+
+    /// Stand-ins for a track `pick` found nothing for, best first: the title must name the song,
+    /// and the title or the channel at least one of its artists. A word from the track's own
+    /// name is never held against a candidate, so a live recording can bring its live video.
+    static func similar(for track: TrackQuery, from candidates: [Candidate]) -> [(id: String, points: Int)] {
+        let name = normalize(cleanTrackName(track.name))
+        let fullName = " \(normalize(track.name)) "
+        let artists = (track.artist.components(separatedBy: ", ") + [track.artist])
+            .map(normalize).filter { !$0.isEmpty }
+
+        func points(_ candidate: Candidate) -> Int? {
+            guard let duration = candidate.duration else { return nil }
+            if track.seconds > 0 {
+                guard (0.5...2.0).contains(duration / Double(track.seconds)) else { return nil }
+            }
+            let title = " \(normalize(candidate.title)) "
+            let channel = normalize(candidate.channel ?? "")
+            let credited = artists.contains { title.contains(" \($0) ") }
+            let fromArtist = artists.contains { channelMatch(channel, artist: $0) != .none }
+            guard title.contains(" \(name) "), credited || fromArtist else { return nil }
+            let has = { (word: String) in title.contains(" \(word) ") && !fullName.contains(" \(word) ") }
+            guard !unrelatedWords.contains(where: has) else { return nil }
+
+            var points = 0
+            let whole = NSRange(title.startIndex..., in: title)
+            if officialVideo.firstMatch(in: title, range: whole) != nil || videoMarkers.contains(where: has) {
+                points += 3
+            } else if homemadeMarkers.contains(where: has) {
+                points += 2
+            }
+            if fromArtist { points += 3 }
+            if candidate.isVerified { points += 1 }
+            if track.seconds > 0, abs(duration - Double(track.seconds)) <= 10 { points += 2 }
+            if title.contains(fullName) { points += 1 }
+            return points - (weakerWords.filter { has($0.word) }.map(\.penalty).max() ?? 0)
+        }
+
+        return candidates.compactMap { candidate in points(candidate).map { (candidate.id, $0) } }
+            .rankedByPoints()
+    }
+
     private static func channelMatch(_ channel: String, artist: String) -> ChannelMatch {
         let compactChannel = channel.replacingOccurrences(of: " ", with: "")
         let compactArtist = artist.replacingOccurrences(of: " ", with: "")
         guard !compactArtist.isEmpty else { return .none }
         if ["", "vevo", "official"].contains(where: { compactChannel == compactArtist + $0 }) { return .own }
         return compactChannel == compactArtist + "music" ? .musicSuffix : .none
+    }
+}
+
+extension Array where Element == (id: String, points: Int) {
+    /// Best first; equals keep YouTube's order, which `sorted` alone does not promise.
+    func rankedByPoints() -> Self {
+        enumerated()
+            .sorted { ($1.element.points, $0.offset) < ($0.element.points, $1.offset) }
+            .map(\.element)
     }
 }

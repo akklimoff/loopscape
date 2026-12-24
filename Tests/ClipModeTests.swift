@@ -40,6 +40,15 @@ func clipModeTests() {
         expect(!mode.isResolving)
     }
 
+    test("a track without a video is searched again on request, a shown clip is not") {
+        var mode = ClipMode(isEnabled: true)
+        _ = mode.trackChanged(track())
+        _ = mode.resolved(.notFound, generation: 1)
+        expectEqual(mode.searchAgain(), [.resolve(query(), generation: 2)])
+        var shown = showing()
+        expectEqual(shown.searchAgain(), [])
+    }
+
     test("the track position on a shown clip is extrapolated without the start lead") {
         let clock = Clock()
         var mode = showing(at: clock)

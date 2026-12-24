@@ -76,7 +76,7 @@ struct YtDlp: ClipSource {
     }
 
     func search(_ query: String) throws -> [Candidate] {
-        try YtDlp.parseSearch(run(["--flat-playlist", "-J", "ytsearch5:\(query)"]))
+        try YtDlp.parseSearch(run(["--flat-playlist", "-J", "ytsearch10:\(query)"]))
     }
 
     func stream(videoID: String) throws -> ClipStream {

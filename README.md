@@ -116,7 +116,9 @@ or stops the other takes over if it is still playing.
 - **Finding the video.** Loopscape searches YouTube for the official video and checks the
   candidates against the track: artist (in Latin or Cyrillic spelling), title, length, the
   channel, and words like *live*, *lyrics* or *cover* that rule a video out. A track without
-  a good match keeps the regular packs on screen.
+  a good match keeps the regular packs on screen — or, with **Similar video when there is no
+  clip** switched on, brings a fan video, a live take or a lyric video of the same song. Album
+  covers uploaded as videos are skipped.
 - **Streaming.** The video is streamed over HLS (VP9 up to 1440p where the Mac decodes it in
   hardware, H.264 otherwise) through one player shared by every display; nothing is
   downloaded.
@@ -185,7 +187,7 @@ pack in `current.txt` one directory up.
 - `./build.sh` — build, install to `/Applications` and launch
 - `./build.sh --test` — run the unit tests (a small swiftc harness in `Tests/`, no Xcode
   project) and build `.build/resolve`
-- `.build/resolve "Artist" "Track" <seconds>` — resolve one track to its video from the
+- `.build/resolve [--similar] "Artist" "Track" <seconds>` — resolve one track to its video from the
   command line, the way the app does
 - `./make-dmg.sh` — the release disk image
 

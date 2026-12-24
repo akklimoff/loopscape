@@ -4,6 +4,8 @@ private final class FakeSource: ClipSource {
     var candidates: [Candidate] = []
     var streamResult: Result<ClipStream, ClipError> = .failure(.unplayable)
     var searchError: ClipError?
+    /// Overrides `streamResult` for single videos.
+    var streams: [String: Result<ClipStream, ClipError>] = [:]
     private(set) var searches: [String] = []
     private(set) var streamRequests: [String] = []
 
@@ -15,7 +17,7 @@ private final class FakeSource: ClipSource {
 
     func stream(videoID: String) throws -> ClipStream {
         streamRequests.append(videoID)
-        return try streamResult.get()
+        return try (streams[videoID] ?? streamResult).get()
     }
 }
 
@@ -202,5 +204,87 @@ func resolverTests() {
         resolver.forgetStream(of: "dQw4w9WgXcQ")
         _ = try resolver.resolve(track)
         expectEqual(source.streamRequests, ["dQw4w9WgXcQ", "dQw4w9WgXcQ"])
+    }
+
+    let lyrics = Candidate(id: "lyrics", title: "Rick Astley - Never Gonna Give You Up (Lyrics)",
+                           channel: "7clouds", duration: 213, isVerified: true)
+    let live = Candidate(id: "live", title: "Rick Astley - Never Gonna Give You Up (Live)",
+                         channel: "fan", duration: 215, isVerified: false)
+    let playable = Result<ClipStream, ClipError>.success(ClipStream(url: url, expires: start + 3600))
+
+    func makeSimilar(_ store: ClipStore, _ source: FakeSource, motion: [String: Double] = [:]) -> ClipResolver {
+        let resolver = ClipResolver(store: store, source: source, motion: { _ in motion }, now: { start })
+        resolver.findsSimilar = true
+        return resolver
+    }
+
+    test("a stand-in is played and remembered as one, and a real clip still wins") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.streamResult = playable
+        source.candidates = [lyrics]
+        expectEqual(try makeSimilar(store, source).resolve(track), .stream(videoID: "lyrics", url: url))
+        expectEqual(store.lookup(track.id), nil)
+        expectEqual(store.lookup(track.id, similar: true), .video("lyrics"))
+
+        let (other, _) = try makeStore()
+        source.candidates = [lyrics, official]
+        expectEqual(try makeSimilar(other, source).resolve(track), .stream(videoID: "dQw4w9WgXcQ", url: url))
+        expectEqual(other.lookup(track.id), .video("dQw4w9WgXcQ"))
+    }
+
+    test("a cover picture is never a stand-in, and a calm one yields to a moving one") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.streamResult = playable
+        source.candidates = [lyrics, live]
+        expectEqual(try makeSimilar(store, source, motion: ["lyrics": 0.4, "live": 1]).resolve(track), ClipResolution.none)
+        expectEqual(source.streamRequests, [])
+        expectEqual(store.lookup(track.id, similar: true), ClipStore.Entry.none)
+
+        let (other, _) = try makeStore()
+        expectEqual(try makeSimilar(other, source, motion: ["lyrics": 5, "live": 40]).resolve(track), .stream(videoID: "live", url: url))
+    }
+
+    test("an official upload that is only a cover gives way to a stand-in") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.streamResult = playable
+        source.candidates = [official, live]
+        expectEqual(try makeSimilar(store, source, motion: ["dQw4w9WgXcQ": 0, "live": 40]).resolve(track), .stream(videoID: "live", url: url))
+    }
+
+    test("a miss recorded before stand-ins were wanted is searched again, once") {
+        let (store, _) = try makeStore()
+        store.record(.none, for: track.id)
+        let source = FakeSource()
+        source.candidates = [official]
+        source.streamResult = .failure(.unplayable)
+        let resolver = makeSimilar(store, source)
+        expectEqual(try resolver.resolve(track), ClipResolution.none)
+        expectEqual(try resolver.resolve(track), ClipResolution.none)
+        expectEqual(source.searches.count, 1)
+    }
+
+    test("a known video without a usable format gives way to a stand-in") {
+        let (store, _) = try makeStore()
+        store.record(.video("dQw4w9WgXcQ"), for: track.id)
+        let source = FakeSource()
+        source.candidates = [official, live]
+        source.streams = ["dQw4w9WgXcQ": .failure(.noFormat), "live": playable]
+        expectEqual(try makeSimilar(store, source).resolve(track), .stream(videoID: "live", url: url))
+        expectEqual(source.streamRequests, ["dQw4w9WgXcQ", "live"])
+    }
+
+    test("when no video has a usable format, the search is not repeated and the clip is kept") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.candidates = [official, live]
+        source.streamResult = .failure(.noFormat)
+        let resolver = makeSimilar(store, source)
+        expectEqual(try resolver.resolve(track), ClipResolution.none)
+        expectEqual(try resolver.resolve(track), ClipResolution.none)
+        expectEqual(source.searches.count, 1)
+        expectEqual(store.lookup(track.id), .video("dQw4w9WgXcQ"))
     }
 }

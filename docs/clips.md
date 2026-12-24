@@ -16,6 +16,7 @@ into the `resolve` command-line tool. `App/` holds the parts that talk to the sy
 | `App/ActivePlayer.swift` | Which player's track counts when both are open |
 | `App/ClipMode.swift` | The state machine: which track, which clip, paused or not; returns effects, does no I/O |
 | `Clips/ClipMatching.swift` | Scores YouTube candidates against a track |
+| `Clips/VideoFrames.swift` | Tells an album cover from a video by its preview frames |
 | `Clips/YtDlp.swift` | Runs `yt-dlp` for search, stream URLs and the soundtrack URL |
 | `Clips/ClipTools.swift`, `App/ClipToolInstaller.swift` | Downloads, verifies and updates `yt-dlp` and `deno` when Homebrew has none |
 | `Clips/ClipResolver.swift`, `Clips/ClipStore.swift` | Track → video, cached in `clips.json` with misses and offsets |
@@ -47,7 +48,7 @@ runs on, so never under a running copy.
 
 1. The player posts its notification; `ClipMode` returns `.resolve`.
 2. The resolver looks the track up in `clips.json`. Unknown tracks are searched on YouTube
-   (`ytsearch5`) and the best candidate is picked; a track without a fit is recorded as a
+   (`ytsearch10`) and the best of the first five is picked; a track without a fit is recorded as a
    miss for 30 days. The video's HLS URL comes from `yt-dlp` and is kept in memory until
    it expires.
 3. The curtain covers the screen while the stream starts behind it. The stream seeks to
@@ -55,6 +56,21 @@ runs on, so never under a running copy.
 4. The first frame arrives, the still is written for the desktop picture, the curtain
    reveals the clip. With no packs installed the desktop picture is left alone, since nothing
    would paint over the still afterwards.
+
+## Similar video
+
+With the option on, a track `ClipMatching.pick` finds nothing for goes on to
+`ClipMatching.similar`, over the same search results. The title must still name the song, and the
+title or channel one of its artists; covers, remixes, karaoke and the like stay out, while live
+takes and lyric videos only rank lower. `VideoFrames` then compares the three preview frames
+YouTube keeps of every video (`i.ytimg.com/vi/<id>/1.jpg` to `3.jpg`): no change means an album
+cover, which is dropped, little change means text over a photograph, which loses two points. Up to
+three candidates are tried for a stream. A clip `pick` chose that turns out to be a cover, gone or
+without a format at 480p gives way the same way.
+
+`clips.json` marks what was found or missed this way with `"similar": true`. Switching the option
+on makes older misses count as unknown, so they are searched again; switching it off does the same
+to stand-ins.
 
 ## Where Music differs from Spotify
 

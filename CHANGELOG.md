@@ -6,6 +6,9 @@
   library and Apple Music tracks. With both open, the one that started playing last counts, and
   the other takes over when it pauses or stops.
 - The menu item is now **Music clips**; the setting carries over.
+- **Similar video when there is no clip**, a new menu option, off by default: a track without a
+  music video gets the closest thing to one — a fan video, a live take, a lyric video — but never
+  an album cover, which is told apart by its three identical preview frames.
 - Wallpaper windows no longer stay on screen, black, after they are closed on macOS 26 — seen
   when a song ended with no packs installed.
 - With no packs installed, the desktop picture is left alone. A clip used to leave its still

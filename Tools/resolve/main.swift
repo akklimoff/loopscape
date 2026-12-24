@@ -1,8 +1,10 @@
 import Foundation
 
-let arguments = Array(CommandLine.arguments.dropFirst())
+var arguments = Array(CommandLine.arguments.dropFirst())
+let findsSimilar = arguments.first == "--similar"
+if findsSimilar { arguments.removeFirst() }
 guard arguments.count == 3, let seconds = Int(arguments[2]) else {
-    print("usage: resolve <artist> <title> <seconds>")
+    print("usage: resolve [--similar] <artist> <title> <seconds>")
     exit(64)
 }
 
@@ -12,6 +14,7 @@ let storeFile = FileManager.default.temporaryDirectory.appendingPathComponent("l
 
 do {
     let resolver = ClipResolver(store: ClipStore(file: storeFile), source: try YtDlp())
+    resolver.findsSimilar = findsSimilar
     var lastURL: URL?
     for attempt in ["cold", "repeat"] {
         let started = Date()

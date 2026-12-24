@@ -18,22 +18,26 @@ final class ClipStore {
         self.now = now
     }
 
-    func lookup(_ trackID: String) -> Entry? {
+    /// With `similar` on, a miss from a search that did not look for a stand-in counts as
+    /// unknown; with it off, so does a stand-in.
+    func lookup(_ trackID: String, similar: Bool = false) -> Entry? {
         guard let record = load()[trackID] as? [String: Any] else { return nil }
+        let soughtSimilar = record["similar"] as? Bool ?? false
         if let video = record["video"] {
-            guard let id = video as? String, !id.isEmpty else { return nil }
+            guard let id = video as? String, !id.isEmpty, similar || !soughtSimilar else { return nil }
             return .video(id)
         }
-        guard let stamp = record["checked"] as? String,
+        guard soughtSimilar || !similar, let stamp = record["checked"] as? String,
               let checked = ISO8601DateFormatter().date(from: stamp) else { return nil }
         return now().timeIntervalSince(checked) < Self.missLifetime ? Entry.none : nil
     }
 
     /// A new record drops the old one's offset: it was measured against the old video.
-    func record(_ entry: Entry, for trackID: String) {
+    func record(_ entry: Entry, for trackID: String, similar: Bool = false) {
         var records = load()
         var record: [String: Any] = ["checked": ISO8601DateFormatter().string(from: now())]
         if case .video(let id) = entry { record["video"] = id }
+        if similar { record["similar"] = true }
         records[trackID] = record
         save(records)
     }

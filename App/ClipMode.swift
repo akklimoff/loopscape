@@ -244,6 +244,12 @@ struct ClipMode {
         return [.resolve(query, generation: generation)]
     }
 
+    /// For a track that had nothing to show under the previous settings.
+    mutating func searchAgain() -> [ClipEffect] {
+        guard isEnabled, case .missing = phase, let track, track.isPlaying else { return [] }
+        return start(track)
+    }
+
     /// nil retries whatever track failed; a delayed retry names the track it was armed for.
     mutating func retryFailed(trackID wanted: String? = nil) -> [ClipEffect] {
         if wanted == nil {

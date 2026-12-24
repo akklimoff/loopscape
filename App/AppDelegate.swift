@@ -33,6 +33,7 @@ enum Key {
     /// Named when Spotify was the only player; renaming it would switch clips off for everyone.
     static let clips = "spotifyClips"
     static let curtain = "clipCurtain"
+    static let similarClips = "similarClips"
 }
 
 /// The system language decides the whole UI; anything other than Russian gets English.
@@ -184,6 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let toolsBin = clipTools.binDirectory.path
         clipSource = OnDemandYtDlp(directories: { YtDlp.defaultDirectories() + [toolsBin] }, format: clipFormat)
         resolver = ClipResolver(store: store, source: clipSource)
+        resolver?.findsSimilar = defaults.bool(forKey: Key.similarClips)
         clipTools.onChange = { [weak self] in self?.refreshMenu() }
         clipTools.onInstalled = { [weak self] in
             guard let self else { return }

@@ -125,4 +125,15 @@ func storeTests() {
         expectEqual(ClipStore(file: file).lookup("a"), .video("pinned"))
         expectEqual(ClipStore(file: file).lookup("b"), ClipStore.Entry.none)
     }
+
+    test("a stand-in and a plain miss count only while they match the setting") {
+        let store = ClipStore(file: try temporaryDirectory().appendingPathComponent("clips.json"))
+        store.record(.video("official"), for: "a")
+        store.record(.none, for: "b")
+        store.record(.video("stand-in"), for: "c", similar: true)
+        store.record(.none, for: "d", similar: true)
+
+        expectEqual(["a", "b", "c", "d"].map { store.lookup($0) }, [.video("official"), ClipStore.Entry.none, nil, ClipStore.Entry.none])
+        expectEqual(["a", "b", "c", "d"].map { store.lookup($0, similar: true) }, [.video("official"), nil, .video("stand-in"), ClipStore.Entry.none])
+    }
 }
