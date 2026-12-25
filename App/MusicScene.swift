@@ -23,6 +23,8 @@ final class MusicScene {
 
     /// The newest samples the player played; nil while nothing is being listened to.
     var hear: (() -> (samples: [Float], sampleRate: Double)?)?
+    /// Holds the scene on its frame wherever it is drawn, the panel's preview included.
+    var isPaused = false
     private(set) var trackID: String
     private var meter = SceneMeter()
     private var from: ScenePalette
@@ -50,7 +52,7 @@ final class MusicScene {
 
     /// Every display asks once per refresh; the music is measured once for all of them.
     func uniforms(at time: TimeInterval) -> SceneUniforms {
-        if let last, time - last < 0.006 { return current }
+        if let last, isPaused || time - last < 0.006 { return current }
         let elapsed = Float(min(0.1, last.map { time - $0 } ?? 0.016))
         last = time
         let heard = hear?()

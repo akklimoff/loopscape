@@ -197,6 +197,7 @@ final class ScreenWallpaper {
 
     func show(_ scene: MusicScene) {
         isSceneRunning = true
+        scene.isPaused = false
         content = .scene(scene)
     }
 
@@ -207,8 +208,9 @@ final class ScreenWallpaper {
         case .nothing: break
         case .pack(let pack): pack.player.pause()
         case .stream(let session, _): session.pause()
-        case .scene:
+        case .scene(let scene):
             isSceneRunning = false
+            scene.isPaused = true
             showContent()
         }
     }
@@ -218,8 +220,9 @@ final class ScreenWallpaper {
         case .nothing: break
         case .pack(let pack): pack.player.play()
         case .stream(let session, _): session.resume()
-        case .scene:
+        case .scene(let scene):
             isSceneRunning = true
+            scene.isPaused = false
             showContent()
         }
     }
