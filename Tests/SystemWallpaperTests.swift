@@ -58,7 +58,26 @@ func wallpaperStoreTests() {
         store["Spaces"] = ["B": ["Default": section(desktop: ours, idle: ours)]]
         let after = WallpaperStore.restoring(store, from: before)
         expectEqual(provider(after, "Spaces", "B", "Default", "Desktop"), "image")
+        expectEqual(provider(after, "Spaces", "B", "Default", "Idle"), "saver")
         expect(!WallpaperStore.isSelected(in: after))
+    }
+
+    test("the screen saver of all spaces does not become a new space's desktop") {
+        let backup: [String: Any] = [
+            "AllSpacesAndDisplays": ["Type": "idle", "Idle": ["Content": content("saver")]],
+            "Spaces": ["A": ["Default": section(desktop: "aerial", idle: "saver")]],
+        ]
+        let after = WallpaperStore.restoring(["Spaces": ["B": ["Default": section(desktop: ours, idle: ours)]]], from: backup)
+        expectEqual(provider(after, "Spaces", "B", "Default", "Desktop"), "aerial")
+        expectEqual(provider(after, "Spaces", "B", "Default", "Idle"), "saver")
+    }
+
+    test("only a desktop counts as selected, and one foreign space ends everywhere") {
+        let saver = section(desktop: "color", idle: ours)
+        expect(!WallpaperStore.isSelected(in: saver))
+        let mixed = ["A": section(desktop: ours, idle: ours), "B": saver]
+        expect(WallpaperStore.isSelected(in: mixed) && !WallpaperStore.isSelectedEverywhere(in: mixed))
+        expect(WallpaperStore.isSelectedEverywhere(in: WallpaperStore.selecting(in: before)))
     }
 
     test("selecting twice still restores the original choice") {
@@ -179,6 +198,22 @@ func systemModeTests() {
         _ = mode.checked(isSelected: true, displaysAsleep: false)
         _ = mode.extensionExited()
         expectEqual(mode.checked(isSelected: true, displaysAsleep: false).first, .restartAgent)
+    }
+
+    test("a missing extension does not cover a wallpaper chosen for another space") {
+        var mode = Mode()
+        _ = mode.launched()
+        expectEqual(mode.checked(isSelected: true, isEverywhere: false, displaysAsleep: false).first, .restartAgent)
+        _ = mode.checked(isSelected: true, isEverywhere: false, displaysAsleep: false)
+        expectEqual(mode.state, .foreign)
+        expect(!mode.showsWindows)
+    }
+
+    test("a check slept through while switching on is asked for again") {
+        var mode = Mode()
+        _ = mode.selected()
+        expectEqual(mode.checked(isSelected: true, displaysAsleep: true), [])
+        expectEqual(mode.woke(), [.check(after: Mode.grace)])
     }
 
     test("nothing is concluded while the displays sleep") {

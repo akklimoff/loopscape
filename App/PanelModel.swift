@@ -29,6 +29,9 @@ struct PanelState: Equatable {
     var hasOwnPack = false
     /// Where the clip on screen can be watched in a browser.
     var video: URL?
+    var canSearchAgain = false
+    /// What clips need is not on this Mac yet, which the status line is about.
+    var awaitsTools = false
     var minutes = 0
     var hasClips = false
     var findsSimilar = false

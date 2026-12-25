@@ -12,7 +12,7 @@ keeps the current still in it; the live picture is a second context, owned by th
 on top. So the app can quit or crash and the still remains, and the agent never notices.
 
 A context can be hosted in one place only, hence one per surface. The players are the ones the
-window mode uses: one per display for packs, one shared for a clip.
+window mode uses: one per pack file, whatever number of displays show it, and one for a clip.
 
 | File | Role |
 |---|---|

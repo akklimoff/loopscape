@@ -41,7 +41,11 @@ extension AppDelegate {
         return panelTarget.flatMap { key in wallpapers.contains { $0.displayKey == key } ? key : nil }
     }
 
-    private var shownPack: String? { selectedDisplay.flatMap(ownPack(on:)) ?? currentSlug }
+    /// With a pack of its own on every display the common one is on none of them.
+    var shownPack: String? {
+        let display = selectedDisplay ?? (everyDisplayHasOwnPack ? wallpapers.first?.displayKey : nil)
+        return display.flatMap(ownPack(on:)) ?? currentSlug
+    }
 
     private var panelSource: PanelSource {
         if let scene { return .scene(scene) }
@@ -76,6 +80,8 @@ extension AppDelegate {
         state.target = display
         state.hasOwnPack = hasOwnPack
         state.video = clipPage
+        state.canSearchAgain = clipMode.canSearchAgain
+        state.awaitsTools = toolsState != .ready
         state.minutes = defaults.integer(forKey: Key.minutes)
         state.hasClips = clipMode.isEnabled
         state.findsSimilar = defaults.bool(forKey: Key.similarClips)
@@ -93,12 +99,14 @@ extension AppDelegate {
         facts.player = track?.player?.name
         facts.isResolving = clipMode.isResolving
         facts.searchFailed = clipMode.hasFailed && track?.isPlaying == true
+        facts.refusedUntil = clipMode.refusedUntil
         facts.isPaused = isPaused
         facts.dismissed = clipMode.dismissed
         facts.display = display == nil ? .all : hasOwnPack ? .own : .following
         facts.tools = toolsState
+        facts.hasChoice = packs.count > 1
         facts.minutes = state.minutes
-        facts.nextChange = timer?.fireDate
+        facts.nextChange = everyDisplayHasOwnPack ? nil : timer?.fireDate
         state.status = PanelStatus(facts)
         return state
     }
@@ -191,8 +199,8 @@ extension AppDelegate {
     }
 
     private func searchClipAgain() {
-        guard let trackID = clipMode.trackID, let clipStore else { return }
-        clipQueue.async { clipStore.forgetMiss(trackID) }
+        guard clipMode.canSearchAgain, let trackID = clipMode.trackID, let resolver else { return }
+        clipQueue.async { resolver.forget(trackID) }
         apply(clipMode.searchAgain())
     }
 }

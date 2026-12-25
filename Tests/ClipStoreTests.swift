@@ -80,13 +80,17 @@ func storeTests() {
         expectEqual(store.lookup("numeric"), nil)
     }
 
-    test("a corrupt file starts empty instead of crashing") {
-        let file = try temporaryDirectory().appendingPathComponent("clips.json")
-        try Data("not json".utf8).write(to: file)
-        let store = ClipStore(file: file)
+    test("a corrupt file starts empty and is kept aside, not written over") {
+        let directory = try temporaryDirectory()
+        let file = directory.appendingPathComponent("clips.json")
+        let slip = #"{ "a": { "video": "v" } "b": { "video": "w" } }"#
+        try Data(slip.utf8).write(to: file)
+        let store = ClipStore(file: file, now: { Date(timeIntervalSince1970: 1_800_000_000) })
         expectEqual(store.lookup("a"), nil)
-        store.record(.video("v"), for: "a")
-        expectEqual(ClipStore(file: file).lookup("a"), .video("v"))
+        store.record(.video("v"), for: "c")
+        expectEqual(ClipStore(file: file).lookup("c"), .video("v"))
+        let kept = directory.appendingPathComponent("clips-damaged-1800000000.json")
+        expectEqual(String(decoding: try Data(contentsOf: kept), as: UTF8.self), slip)
     }
 
     test("one malformed entry does not take the others down, and survives a write") {

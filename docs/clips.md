@@ -143,4 +143,10 @@ image itself (`PlayerPosition.cover`).
 Every failure path ends at the regular packs: no video, no format at 480p or above, a
 stream that stalls, no network, no `yt-dlp`. Failed lookups are retried once after 15 s,
 again when the network returns, and back off for 15 minutes after three in a row.
+
+YouTube sometimes takes `yt-dlp` for a bot, or limits its rate, for minutes to an hour. That is
+neither a miss nor a failure to retry: `ClipResolver` asks it nothing for 5 minutes, then tries
+once more. Known misses and streams still in memory resolve meanwhile. A new network lifts the
+pause, since YouTube then sees another address.
+
 Alignment failing only means the clip is lined up by the player's position alone.

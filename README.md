@@ -138,8 +138,8 @@ or stops the other takes over if it is still playing.
   clip** switched on, a fan video, a live take or a lyric video of the same song first. Album
   covers uploaded as videos are skipped.
 - **Streaming.** The video is streamed over HLS (VP9 up to 1440p where the Mac decodes it in
-  hardware, H.264 otherwise) through one player shared by every display; nothing is
-  downloaded.
+  hardware, H.264 otherwise) through one player shared by every display; it is never saved.
+  For staying in sync its soundtrack is fetched once and only a compact trace of it is kept.
 - **Following the player.** Pause pauses the video; after 10 seconds of pause the packs come
   back until playback resumes. Skips, seeks and stops are followed; a track without a video
   brings the music scene, or the packs when scenes are off. With no packs installed, your own wallpaper shows instead, and
@@ -179,12 +179,17 @@ themselves.
 
 - `clips.json` beside the wallpapers folder: which video belongs to which track, tracks
   without one (retried after 30 days) and the measured offsets. Edit an entry to correct a
-  wrong match, delete it to search again.
+  wrong match, taking its `offsets` out too, or delete it to search again. A file that no longer
+  parses after an edit is kept as `clips-damaged-….json` and a new one is started.
 - `~/Library/Caches/com.aklimoff.loopscape/`: one still per clip for the desktop picture and
   each clip's soundtrack reduced to onset envelopes for alignment. Safe to delete.
 
 **Terms of service:** fetching video from YouTube through `yt-dlp` is against YouTube's
 terms of service. The feature ships switched off; turning it on is your call.
+
+**When YouTube refuses:** now and then it takes the searches for a bot's and answers none of
+them for minutes to an hour. The packs play meanwhile, the panel says so, and Loopscape tries
+again every 5 minutes.
 
 **Limitation:** the players announce a track only on play, pause or skip, so a track that was
 already playing when Loopscape started shows up at the next such event.
@@ -197,7 +202,8 @@ transitions itself, on every space and on the lock screen.
 
 - Switching it on replaces the wallpaper and screen saver chosen in System Settings, on every
   space and display. The previous choice is kept in `previous-wallpaper.plist` beside the
-  wallpapers folder and put back when the mode is switched off.
+  wallpapers folder and put back when the mode is switched off; the desktop picture under
+  Loopscape's own window then becomes the pack's still again, as without this mode.
 - While Loopscape is not running, the wallpaper stays on the current still. With no packs
   installed that is the last clip or scene, since there is no wallpaper of yours underneath.
 - Choosing another wallpaper in System Settings wins; the settings then offer to come back.

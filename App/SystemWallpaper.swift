@@ -137,7 +137,8 @@ final class SystemWallpaper {
     }
 
     private func handle(_ message: [String: Any]) -> [String: Any] {
-        if let pid = (message["pid"] as? NSNumber)?.int32Value { watch(pid) }
+        // Any local process can write to the port, and a process source traps on a pid below 1.
+        if let pid = (message["pid"] as? NSNumber)?.int32Value, pid > 0 { watch(pid) }
         let id = message["surface"] as? String ?? ""
         switch message["op"] as? String {
         case "acquire":

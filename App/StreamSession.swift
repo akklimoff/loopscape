@@ -74,7 +74,8 @@ final class StreamSession {
                 case .paused:
                     // An unasked-for pause (an empty queue, a system interruption) is a stall;
                     // pause() clears the stall itself before calling player.pause().
-                    if self.wantsPlay, !self.holding { self.stalled() } else { self.clearStall() }
+                    // A held seek counts too: on a dead network it never lands.
+                    if self.wantsPlay { self.stalled() } else { self.clearStall() }
                 case .waitingToPlayAtSpecifiedRate:
                     self.stalled()
                 default:
@@ -159,6 +160,7 @@ final class StreamSession {
         guard !finished else { return }
         isPositioned = true
         if holding, landed, let onHeld {
+            clearStall()
             onHeld(position)
         } else {
             holding = false

@@ -5,6 +5,8 @@ enum ClipError: Error, Equatable {
     case toolMissing
     case unplayable
     case noFormat
+    /// YouTube takes the requests for a bot's, or for too many. It passes in minutes to an hour.
+    case refused
     case toolFailed(String)
 }
 
@@ -110,10 +112,14 @@ struct YtDlp: ClipSource {
     }
 
     static func failure(from complaint: String) -> ClipError {
-        let gone = ["Video unavailable", "Private video"]
+        // Before the others: a rate limit is worded as "Video unavailable", with the reason after it.
+        let refusals = ["not a bot", "rate-limited", "try again later", "HTTP Error 429"]
+        if refusals.contains(where: complaint.contains) { return .refused }
+        let gone = ["Video unavailable", "Private video", "confirm your age"]
         if gone.contains(where: complaint.contains) { return .unplayable }
         if complaint.contains("Requested format is not available") { return .noFormat }
-        return .toolFailed(String(complaint.suffix(300)))
+        let reason = complaint.range(of: "ERROR:").map { complaint[$0.lowerBound...] } ?? complaint[...]
+        return .toolFailed(String(reason.prefix(300)))
     }
 
     /// googlevideo URLs carry their own deadline, as "/expire/<unix>/" in HLS manifests and

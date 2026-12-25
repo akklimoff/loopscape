@@ -6,12 +6,26 @@ import Foundation
 enum WallpaperStore {
     static let provider = "com.aklimoff.loopscape.wallpaper"
 
-    static func isSelected(in store: Any) -> Bool {
-        if isOurs(store) { return true }
-        if let dictionary = store as? [String: Any] { return dictionary.values.contains(where: isSelected) }
-        if let array = store as? [Any] { return array.contains(where: isSelected) }
-        return false
+    private static let roles: Set = ["Desktop", "Idle", "Linked"]
+
+    /// Every choice in the store with what it is for: the desktop, the screen saver, or both.
+    private static func choices(in node: Any, role: String = "") -> [(role: String, content: Any)] {
+        if isContent(node) { return [(role, node)] }
+        if let dictionary = node as? [String: Any] {
+            return dictionary.keys.sorted().flatMap {
+                choices(in: dictionary[$0]!, role: roles.contains($0) ? $0 : role)
+            }
+        }
+        return (node as? [Any] ?? []).flatMap { choices(in: $0, role: role) }
     }
+
+    private static func desktops(in store: Any) -> [Any] {
+        choices(in: store).filter { $0.role != "Idle" }.map(\.content)
+    }
+
+    static func isSelected(in store: Any) -> Bool { desktops(in: store).contains(where: isOurs) }
+
+    static func isSelectedEverywhere(in store: Any) -> Bool { desktops(in: store).allSatisfy(isOurs) }
 
     static func selecting(in store: Any) -> Any {
         if isContent(store) { return ourContent }
@@ -22,26 +36,32 @@ enum WallpaperStore {
     /// backup held for all spaces.
     static func restoring(_ store: Any, from backup: Any) -> Any {
         let sections = backup as? [String: Any]
-        let fallback = sections?["AllSpacesAndDisplays"].flatMap(foreignContent)
-            ?? sections?["SystemDefault"].flatMap(foreignContent)
-            ?? foreignContent(in: backup)
-        return restoring(store, from: backup, fallback: fallback)
+        let foreign = [sections?["AllSpacesAndDisplays"], sections?["SystemDefault"], backup]
+            .compactMap { $0 }.flatMap { choices(in: $0) }.filter { !isOurs($0.content) }
+        return restoring(store, from: backup, role: "") { role in
+            for wanted in [role, "Linked", "Desktop"] {
+                if let found = foreign.first(where: { $0.role == wanted }) { return found.content }
+            }
+            return foreign.first?.content
+        }
     }
 
-    private static func restoring(_ store: Any, from backup: Any?, fallback: Any?) -> Any {
+    private static func restoring(_ store: Any, from backup: Any?, role: String,
+                                  fallback: (String) -> Any?) -> Any {
         if isOurs(store) {
             if let backup, isContent(backup), !isOurs(backup) { return backup }
-            return fallback ?? store
+            return fallback(role) ?? store
         }
         return mapChildren(of: store) { key, child in
-            let counterpart: Any?
             switch key {
-            case .name(let name): counterpart = (backup as? [String: Any])?[name]
+            case .name(let name):
+                return restoring(child, from: (backup as? [String: Any])?[name],
+                                 role: roles.contains(name) ? name : role, fallback: fallback)
             case .index(let index):
                 let array = backup as? [Any]
-                counterpart = array.flatMap { $0.indices.contains(index) ? $0[index] : nil }
+                return restoring(child, from: array.flatMap { $0.indices.contains(index) ? $0[index] : nil },
+                                 role: role, fallback: fallback)
             }
-            return restoring(child, from: counterpart, fallback: fallback)
         }
     }
 
@@ -67,21 +87,6 @@ enum WallpaperStore {
         return choices?.contains { $0["Provider"] as? String == provider } ?? false
     }
 
-    private static func foreignContent(in node: Any) -> Any? {
-        if isContent(node) { return isOurs(node) ? nil : node }
-        if let dictionary = node as? [String: Any] {
-            for key in dictionary.keys.sorted() {
-                if let found = foreignContent(in: dictionary[key]!) { return found }
-            }
-        }
-        if let array = node as? [Any] {
-            for child in array {
-                if let found = foreignContent(in: child) { return found }
-            }
-        }
-        return nil
-    }
-
     private static var ourContent: [String: Any] {
         let noOptions = try? PropertyListSerialization.data(fromPropertyList: ["values": [String: Any]()],
                                                             format: .binary, options: 0)
@@ -99,6 +104,7 @@ struct WallpaperStoreFile {
     let backup: URL
 
     var isSelected: Bool { (try? read(store)).map(WallpaperStore.isSelected) ?? false }
+    var isSelectedEverywhere: Bool { (try? read(store)).map(WallpaperStore.isSelectedEverywhere) ?? false }
 
     /// Selecting again after some spaces went to another wallpaper must keep both those new
     /// choices and what the rest showed before Loopscape, so the old backup is folded in.

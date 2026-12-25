@@ -69,12 +69,12 @@ struct SystemMode {
     }
 
     mutating func woke() -> [Effect] {
-        state == .waiting ? [.check(after: Self.grace)] : []
+        state == .waiting || state == .enabling ? [.check(after: Self.grace)] : []
     }
 
     /// Nothing is on screen while the displays sleep, so a check then proves nothing; waking
     /// asks for another.
-    mutating func checked(isSelected: Bool, displaysAsleep: Bool) -> [Effect] {
+    mutating func checked(isSelected: Bool, isEverywhere: Bool = true, displaysAsleep: Bool) -> [Effect] {
         switch state {
         case .attached:
             restarted = false
@@ -86,7 +86,8 @@ struct SystemMode {
                 return []
             }
             guard !restarted else {
-                state = .fallback
+                // With another wallpaper chosen for some space, that may be the one on screen.
+                state = isEverywhere ? .fallback : .foreign
                 return []
             }
             restarted = true

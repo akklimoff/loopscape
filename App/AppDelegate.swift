@@ -192,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         migrateLegacyVideosFolder()
         try? FileManager.default.createDirectory(at: wallpapersDirectory,
                                                  withIntermediateDirectories: true)
+        videoImport.removeLeftovers()
 
         displayPacks = DisplayPacks(defaults.dictionary(forKey: Key.displays) as? [String: String] ?? [:])
         buildStatusItem()

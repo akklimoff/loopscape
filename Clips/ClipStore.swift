@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Track → video mapping kept beside packs.json. Misses are remembered too, so a track with
 /// no video costs one search instead of one per play; they lapse so a later release is found.
@@ -42,9 +43,8 @@ final class ClipStore {
         save(records)
     }
 
-    func forgetMiss(_ trackID: String) {
+    func forget(_ trackID: String) {
         var records = load()
-        guard let record = records[trackID] as? [String: Any], record["video"] == nil else { return }
         records[trackID] = nil
         save(records)
     }
@@ -65,7 +65,18 @@ final class ClipStore {
         save(records)
     }
 
+    /// A slip in a hand edit makes the whole file unreadable. It is put aside for the user to
+    /// mend rather than written over.
+    private func putAsideIfDamaged() throws {
+        guard let data = try? Data(contentsOf: file), !data.isEmpty,
+              !((try? JSONSerialization.jsonObject(with: data)) is [String: Any]) else { return }
+        let name = "\(file.deletingPathExtension().lastPathComponent)-damaged-\(Int(now().timeIntervalSince1970)).json"
+        os_log("clip: %{public}@ is not valid JSON, kept as %{public}@", file.lastPathComponent, name)
+        try FileManager.default.moveItem(at: file, to: file.deletingLastPathComponent().appendingPathComponent(name))
+    }
+
     private func save(_ records: [String: Any]) {
+        guard (try? putAsideIfDamaged()) != nil else { return }
         // A lost write costs one repeated search or measurement, so failures are not surfaced.
         guard let data = try? JSONSerialization.data(withJSONObject: records,
                                                      options: [.prettyPrinted, .sortedKeys]) else { return }

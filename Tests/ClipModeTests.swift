@@ -320,6 +320,30 @@ func clipModeTests() {
         expectEqual(resolving.resolved(.found(videoID: "5NV6Rdv1a3I", url: url), generation: 1), [])
     }
 
+    test("a pack picked while the song is paused, or with clips off, does not cost it its clip") {
+        var paused = ClipMode(isEnabled: true)
+        _ = paused.trackChanged(track(playing: false))
+        paused.packChosen()
+        expectEqual(paused.trackChanged(track()), [.resolve(query(), generation: 3)])
+
+        var off = ClipMode(isEnabled: false)
+        _ = off.trackChanged(track())
+        off.packChosen()
+        _ = off.trackChanged(track(playing: false))
+        expectEqual(off.setEnabled(true), [])
+        expectEqual(off.trackChanged(track()), [.resolve(query(), generation: 2)])
+    }
+
+    test("a setting changed during a search starts it over") {
+        var mode = ClipMode(isEnabled: true)
+        _ = mode.trackChanged(track())
+        expect(!mode.canSearchAgain)
+        expectEqual(mode.searchAgain(), [.resolve(query(), generation: 2)])
+        expectEqual(mode.resolved(.notFound, generation: 1), [])
+        _ = mode.resolved(.notFound, generation: 2)
+        expect(mode.canSearchAgain)
+    }
+
     test("switching clips on mid-track, or playing a restored track, starts a resolve") {
         var mode = ClipMode(isEnabled: false)
         _ = mode.trackChanged(track())

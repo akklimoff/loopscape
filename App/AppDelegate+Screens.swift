@@ -21,7 +21,8 @@ extension AppDelegate {
     @objc func screensChanged() {
         // A display waking up or being unplugged can briefly report no screens; tearing
         // down then would leave nothing to restore once it comes back.
-        guard !NSScreen.screens.isEmpty else { return }
+        // Without packs there are no windows either, and new ones would only be black.
+        guard !NSScreen.screens.isEmpty, !wallpapers.isEmpty else { return }
         guard NSScreen.screens.map({ $0.frame }) != lastFrames else {
             realign()
             return
@@ -42,7 +43,7 @@ extension AppDelegate {
     @objc func screensDidWake() {
         displaysAsleep = false
         apply(systemMode.woke())
-        if NSScreen.screens.map({ $0.frame }) != lastFrames, !NSScreen.screens.isEmpty {
+        if NSScreen.screens.map({ $0.frame }) != lastFrames, !NSScreen.screens.isEmpty, !wallpapers.isEmpty {
             let clipAt = streamPosition
             rebuildScreens()
             restorePlayback(clipAt: clipAt)

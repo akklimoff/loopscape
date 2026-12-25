@@ -53,6 +53,7 @@ extension AppDelegate {
             guard let self, self.systemCheck == token else { return }
             let before = self.systemMode.state
             let effects = self.systemMode.checked(isSelected: self.storeFile.isSelected,
+                                                  isEverywhere: self.storeFile.isSelectedEverywhere,
                                                   displaysAsleep: self.displaysAsleep)
             os_log("system wallpaper: %{public}@ -> %{public}@", String(describing: before),
                    String(describing: self.systemMode.state))
@@ -104,6 +105,11 @@ extension AppDelegate {
             try storeFile.restore()
         } catch {
             os_log("system wallpaper: cannot restore: %{public}@", error.localizedDescription)
+            // Loopscape is still chosen there and shows nothing now, so another has to be picked.
+            NSSound.beep()
+            if let settings = URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension") {
+                NSWorkspace.shared.open(settings)
+            }
         }
         system?.stop()
         system = nil

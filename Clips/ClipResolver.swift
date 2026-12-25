@@ -18,6 +18,9 @@ final class ClipResolver {
     /// as a miss for a month.
     static let formatMissLifetime: TimeInterval = 6 * 3600
 
+    /// Asking on while YouTube refuses only prolongs it.
+    static let refusalPause: TimeInterval = 5 * 60
+
     /// Each attempt is a yt-dlp run of a few seconds, and the song is playing meanwhile.
     static let standInAttempts = 3
     static let calmPenalty = 2
@@ -33,6 +36,7 @@ final class ClipResolver {
     /// before a network change would fail to play after it.
     private var streams: [String: ClipStream] = [:]
     private var formatMisses: [String: Date] = [:]
+    private(set) var refusedUntil: Date?
 
     init(store: ClipStore, source: ClipSource, motion: @escaping ([String]) -> [String: Double] = VideoFrames.motion,
          now: @escaping () -> Date = Date.init) {
@@ -47,8 +51,16 @@ final class ClipResolver {
         streams[videoID] = nil
     }
 
+    /// For a new network, where YouTube sees another address.
     func forgetAllStreams() {
         streams = [:]
+        refusedUntil = nil
+    }
+
+    /// For a search the user asks for: nothing concluded about the track before counts.
+    func forget(_ trackID: String) {
+        store.forget(trackID)
+        formatMisses = [:]
     }
 
     func resolve(_ track: TrackQuery) throws -> ClipResolution {
@@ -66,7 +78,7 @@ final class ClipResolver {
             break
         }
 
-        let candidates = try source.search(ClipMatching.searchQuery(for: track))
+        let candidates = try ask { try source.search(ClipMatching.searchQuery(for: track)) }
         guard !candidates.isEmpty else { throw ClipError.toolFailed("empty search result") }
         // What to remember if no stand-in is found: a video short of formats may get them back.
         var fallback = known ?? ClipStore.Entry.none
@@ -143,8 +155,18 @@ final class ClipResolver {
            cached.expires.timeIntervalSince(now()) > Self.expiryMargin {
             return cached
         }
-        let fresh = try source.stream(videoID: videoID)
+        let fresh = try ask { try source.stream(videoID: videoID) }
         streams[videoID] = fresh
         return fresh
+    }
+
+    private func ask<Answer>(_ request: () throws -> Answer) throws -> Answer {
+        if let refusedUntil, now() < refusedUntil { throw ClipError.refused }
+        do {
+            return try request()
+        } catch ClipError.refused {
+            refusedUntil = now().addingTimeInterval(Self.refusalPause)
+            throw ClipError.refused
+        }
     }
 }

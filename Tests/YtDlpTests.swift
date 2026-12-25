@@ -149,4 +149,24 @@ func ytDlpTests() {
         expect(kill(child, 0) != 0, "the child outlived terminateRunning")
         if kill(child, 0) == 0 { kill(child, SIGKILL) }
     }
+
+    test("YouTube asking to wait is told apart from a video that is gone") {
+        for complaint in [
+            "ERROR: [youtube] x: Sign in to confirm you\u{2019}re not a bot. Use --cookies-from-browser",
+            "ERROR: [youtube] x: Sign in to confirm you're not a bot. Use --cookies-from-browser",
+            "ERROR: [youtube] x: Video unavailable. This content isn't available, try again later. "
+                + "The current session has been rate-limited by YouTube for up to an hour.",
+            "ERROR: unable to download API page: HTTP Error 429: Too Many Requests",
+        ] {
+            expectEqual(YtDlp.failure(from: complaint), .refused)
+        }
+        expectEqual(YtDlp.failure(from: "ERROR: [youtube] x: Sign in to confirm your age. Use --cookies"), .unplayable)
+    }
+
+    test("the log gets the reason of a failure, not the advice after it") {
+        let complaint = "WARNING: old version\nERROR: [youtube] x: Something new broke" + String(repeating: " see the wiki", count: 60)
+        guard case .toolFailed(let reason) = YtDlp.failure(from: complaint) else { return expect(false, "not a tool failure") }
+        expect(reason.hasPrefix("ERROR: [youtube] x: Something new broke") && reason.count <= 300, reason)
+        expectEqual(YtDlp.failure(from: "Traceback"), .toolFailed("Traceback"))
+    }
 }

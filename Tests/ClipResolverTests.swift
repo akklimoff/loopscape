@@ -287,4 +287,57 @@ func resolverTests() {
         expectEqual(source.searches.count, 1)
         expectEqual(store.lookup(track.id), .video("dQw4w9WgXcQ"))
     }
+
+    test("after a refusal YouTube is left alone for a while, what is known still resolves") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.candidates = [official]
+        source.streamResult = .success(ClipStream(url: url, expires: start + 7200))
+        var clock = start
+        let resolver = ClipResolver(store: store, source: source, motion: { _ in [:] }, now: { clock })
+        _ = try resolver.resolve(track)
+        let missed = TrackQuery(id: "spotify:track:2", artist: "a", name: "b", seconds: 100)
+        store.record(.none, for: missed.id)
+        let unknown = TrackQuery(id: "spotify:track:3", artist: "Rick Astley", name: "Never Gonna Give You Up", seconds: 213)
+
+        func isRefused() throws -> Bool {
+            do { _ = try resolver.resolve(unknown) } catch ClipError.refused { return true }
+            return false
+        }
+        source.streamResult = .failure(.refused)
+        source.streams = [:]
+        resolver.forgetStream(of: "none")
+        source.searchError = .refused
+        expect(try isRefused())
+        expectEqual(resolver.refusedUntil, start + ClipResolver.refusalPause)
+        expectEqual(store.lookup(unknown.id), nil)
+
+        let asked = source.searches.count + source.streamRequests.count
+        clock = start + ClipResolver.refusalPause - 1
+        expect(try isRefused())
+        expectEqual(source.searches.count + source.streamRequests.count, asked)
+        expectEqual(try resolver.resolve(track), .stream(videoID: "dQw4w9WgXcQ", url: url))
+        expectEqual(try resolver.resolve(missed), ClipResolution.none)
+
+        source.searchError = nil
+        source.streamResult = .success(ClipStream(url: url, expires: start + 7200))
+        clock = start + ClipResolver.refusalPause
+        expectEqual(try resolver.resolve(unknown), .stream(videoID: "dQw4w9WgXcQ", url: url))
+    }
+
+    test("a refused stream is not a miss, and another network is asked at once") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.candidates = [official]
+        source.streamResult = .failure(.refused)
+        let resolver = ClipResolver(store: store, source: source, motion: { _ in [:] }, now: { start })
+        do {
+            _ = try resolver.resolve(track)
+            expect(false, "expected a refusal")
+        } catch ClipError.refused {}
+        expectEqual(store.lookup(track.id), nil)
+        source.streamResult = .success(ClipStream(url: url, expires: start + 3600))
+        resolver.forgetAllStreams()
+        expectEqual(try resolver.resolve(track), .stream(videoID: "dQw4w9WgXcQ", url: url))
+    }
 }

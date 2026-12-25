@@ -16,6 +16,7 @@ extension AppDelegate {
         guard let previous, online, !previous.online || previous.interfaces != interfaces else { return }
         os_log("network: back on %{public}@", interfaces.joined(separator: ", "))
         if let resolver { clipQueue.async { resolver.forgetAllStreams() } }
+        prepareClipTools()
         apply(clipMode.retryFailed())
     }
 
@@ -65,7 +66,8 @@ extension AppDelegate {
                 os_log("clip: back to the pack")
                 let generation = streamGeneration
                 curtain.whenCovered { [weak self] in
-                    guard let self, self.streamGeneration == generation else { return }
+                    // The same clip started again keeps the generation, its URL being the same.
+                    guard let self, self.streamGeneration == generation, self.clipMode.shown == .pack else { return }
                     self.leaveStream()
                 }
             }
@@ -95,6 +97,10 @@ extension AppDelegate {
                     outcome = .found(videoID: videoID, url: url, offsets: offsets)
                 case .none: outcome = .notFound
                 }
+            } catch ClipError.refused {
+                let until = resolver.refusedUntil ?? Date().addingTimeInterval(ClipResolver.refusalPause)
+                os_log("clip: YouTube refuses to answer, waiting %{public}.0f s", until.timeIntervalSinceNow)
+                outcome = .refused(until: until)
             } catch ClipError.toolMissing {
                 os_log("clip: yt-dlp is not installed")
                 outcome = .toolMissing

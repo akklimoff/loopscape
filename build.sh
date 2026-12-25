@@ -99,6 +99,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$EXTENSION/Contents/Ma
 install -m 755 "$HERE/.build/${APP_NAME}" "$APP/Contents/MacOS/${APP_NAME}"
 install -m 755 "$HERE/.build/${EXTENSION_NAME}" "$EXTENSION/Contents/MacOS/${EXTENSION_NAME}"
 cp "$HERE/${APP_NAME}.icns" "$APP/Contents/Resources/${APP_NAME}.icns"
+cp "$HERE/Extension/LICENSE-Phosphene.txt" "$APP/Contents/Resources/LICENSE-Phosphene.txt"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

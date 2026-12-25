@@ -16,6 +16,12 @@ func panelTests() {
         }
     }
 
+    test("a single pack is not called a choice") {
+        let only = status { $0.hasChoice = false; $0.minutes = 15 }
+        expect(only != status { $0.minutes = 0 })
+        expectEqual(only.action, nil)
+    }
+
     test("a clip names the artist and the player it follows") {
         let clip = status { $0.shown = .clip; $0.artist = "Rick Astley"; $0.player = "Spotify" }
         expect(clip.text.hasPrefix("Rick Astley · ") && clip.text.hasSuffix(" · Spotify"), clip.text)
@@ -138,15 +144,15 @@ func panelTests() {
         expect(!showing(.notFound).hasFailed)
     }
 
-    test("forgetting a miss searches again, a known video stays") {
+    test("a track forgotten on request is unknown again, with or without a video") {
         let store = ClipStore(file: try temporaryDirectory().appendingPathComponent("clips.json"))
         store.record(.none, for: "a")
         store.record(.video("v"), for: "b")
-        store.forgetMiss("a")
-        store.forgetMiss("b")
-        store.forgetMiss("c")
+        store.record(.video("w"), for: "other")
+        for id in ["a", "b", "never seen"] { store.forget(id) }
         expectEqual(store.lookup("a"), nil)
-        expectEqual(store.lookup("b"), .video("v"))
+        expectEqual(store.lookup("b"), nil)
+        expectEqual(store.lookup("other"), .video("w"))
     }
 
     func imported(_ file: URL, into root: URL) throws -> String {
@@ -187,6 +193,44 @@ func panelTests() {
         expectEqual(try files(in: root.appendingPathComponent("Wallpapers")), ["tiny.mp4"])
     }
 
+    test("a file locked in Finder and a link are added as plain copies") {
+        let root = try library()
+        let fm = FileManager.default
+        let elsewhere = try temporaryDirectory()
+        let locked = elsewhere.appendingPathComponent("locked.mp4")
+        try fm.copyItem(at: fixturesDirectory.appendingPathComponent("tiny.mp4"), to: locked)
+        let link = elsewhere.appendingPathComponent("link.mp4")
+        try fm.createSymbolicLink(atPath: link.path, withDestinationPath: "locked.mp4")
+        try fm.setAttributes([.immutable: true], ofItemAtPath: locked.path)
+        defer { try? fm.setAttributes([.immutable: false], ofItemAtPath: locked.path) }
+
+        expectEqual(try imported(locked, into: root), "locked")
+        expectEqual(try imported(link, into: root), "link")
+        expectEqual(try files(in: root), ["Wallpapers"])
+        for name in ["locked", "link"] {
+            let copy = try fm.attributesOfItem(atPath: root.appendingPathComponent("Wallpapers/\(name).mp4").path)
+            expectEqual(copy[.type] as? FileAttributeType, .typeRegular)
+            expectEqual(copy[.immutable] as? Bool, false)
+        }
+    }
+
+    test("a missing file is not blamed on its format, and a missing library is made again") {
+        let root = try temporaryDirectory()
+        do {
+            _ = try imported(root.appendingPathComponent("gone.mp4"), into: root)
+            expect(false, "a missing file was accepted")
+        } catch { expect(error is CocoaError, "\(error)") }
+        expectEqual(try imported(fixturesDirectory.appendingPathComponent("tiny.mp4"), into: root), "tiny")
+    }
+
+    test("copies cut short are cleared, nothing else is") {
+        let root = try library()
+        for name in ["incoming-1.mp4", "clips.json"] { try Data("x".utf8).write(to: root.appendingPathComponent(name)) }
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: root.appendingPathComponent("incoming-1.mp4").path)
+        VideoImport(library: root.appendingPathComponent("Wallpapers"), staging: root, playableExtensions: []).removeLeftovers()
+        expectEqual(try files(in: root), ["Wallpapers", "clips.json"])
+    }
+
     test("a file that only looks like a video is refused and leaves nothing behind") {
         let root = try library()
         let fake = root.appendingPathComponent("fake.mp4")
@@ -199,5 +243,24 @@ func panelTests() {
         }
         expectEqual(try files(in: root.appendingPathComponent("Wallpapers")), [])
         expectEqual(try files(in: root), ["Wallpapers", "fake.mp4"])
+    }
+
+    test("while YouTube refuses, the panel says how long it waits and offers no retry") {
+        let waiting = status { $0.searchFailed = true; $0.refusedUntil = now.addingTimeInterval(200) }
+        expect(waiting.text.contains("YouTube") && waiting.text.contains(" 4 "), waiting.text)
+        expectEqual(waiting.action, nil)
+    }
+
+    test("a refusal brings the pack, waits it out and does not count as a failure in a row") {
+        let until = now.addingTimeInterval(300)
+        var mode = ClipMode(isEnabled: true, hasScenes: true, now: { now })
+        for id in ["a", "b", "c", "d"] {
+            let effects = mode.resolved(.refused(until: until), generation: generation(mode.trackChanged(song(id))))
+            expectEqual(effects, [.retryLater(trackID: "spotify:track:\(id)", after: 301)])
+            expect(mode.hasFailed)
+            expectEqual(mode.refusedUntil, until)
+        }
+        expect(generation(mode.trackChanged(song("e"))) > 0)
+        expectEqual(mode.refusedUntil, nil)
     }
 }

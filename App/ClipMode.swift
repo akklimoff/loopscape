@@ -4,7 +4,9 @@ enum ResolveOutcome: Equatable {
     case found(videoID: String, url: URL, offsets: OffsetMap = OffsetMap())
     case notFound
     case failed
-    /// Not a failure of YouTube or the network: the menu hint covers it, and the next play
+    /// YouTube asked to wait; nothing is asked of it before then.
+    case refused(until: Date)
+    /// Not a failure of YouTube or the network: the panel offers the download, and the next play
     /// after `brew install yt-dlp` finds the tool.
     case toolMissing
 }
@@ -73,6 +75,8 @@ struct ClipMode {
     private var laterRetriedTrackID: String?
     private var failuresInRow = 0
     private var backoffUntil: Date?
+    /// Set while the track goes without a clip because YouTube refuses to answer.
+    private(set) var refusedUntil: Date?
     private let now: () -> Date
 
     init(isEnabled: Bool, hasScenes: Bool = false, now: @escaping () -> Date = Date.init) {
@@ -180,9 +184,12 @@ struct ClipMode {
     mutating func resolved(_ outcome: ResolveOutcome, generation: Int) -> [ClipEffect] {
         guard isCurrent(generation), case .resolving(let trackID, _) = phase,
               let track, track.id == trackID else { return [] }
-        if outcome != .failed && outcome != .toolMissing {
+        switch outcome {
+        case .found, .notFound:
             failuresInRow = 0
             backoffUntil = nil
+        case .failed, .refused, .toolMissing:
+            break
         }
         switch outcome {
         case .found(let videoID, let url, let offsets):
@@ -198,6 +205,10 @@ struct ClipMode {
         case .toolMissing:
             phase = .failed(trackID: trackID)
             return takeOff()
+        case .refused(let until):
+            phase = .failed(trackID: trackID)
+            refusedUntil = until
+            return takeOff() + [.retryLater(trackID: trackID, after: max(0, until.timeIntervalSince(now())) + 1)]
         case .failed:
             phase = .failed(trackID: trackID)
             var effects = takeOff()
@@ -250,13 +261,15 @@ struct ClipMode {
         return takeOff()
     }
 
-    /// A pack picked from the menu replaces the clip, and the track playing now does not bring
+    /// A pack picked in the panel replaces the clip, and the track playing now does not bring
     /// it back; the next track does.
     mutating func packChosen() {
         generation += 1
         defer { shown = .pack }
         guard let track else { return phase = .idle }
         if case .dismissed = phase { return }
+        // No clip was turned down, so the song brings its own when it plays on.
+        if shown == .pack, !isEnabled || !track.isPlaying { return phase = .idle }
         phase = shown == .pack ? .missing(trackID: track.id) : .dismissed(trackID: track.id, shown)
     }
 
@@ -285,9 +298,15 @@ struct ClipMode {
         return [.resolve(query, generation: generation)]
     }
 
-    /// For a track that had nothing to show under the previous settings.
+    var canSearchAgain: Bool {
+        guard isEnabled, case .clipless = phase else { return false }
+        return track?.isPlaying == true
+    }
+
+    /// For a track that had nothing to show under the previous settings, or is being searched
+    /// for under them.
     mutating func searchAgain() -> [ClipEffect] {
-        guard isEnabled, case .clipless = phase, let track, track.isPlaying else { return [] }
+        guard isEnabled, canSearchAgain || isResolving, let track, track.isPlaying else { return [] }
         return start(track)
     }
 
@@ -315,6 +334,7 @@ struct ClipMode {
     private mutating func start(_ track: Track) -> [ClipEffect] {
         generation += 1
         retriedTrackID = nil
+        refusedUntil = nil
         guard let query = Self.query(for: track) else {
             phase = .missing(trackID: track.id)
             return takeOff()

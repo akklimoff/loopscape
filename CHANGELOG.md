@@ -26,8 +26,19 @@
   of its cover, instead of the pack. macOS 14.2+; switched in the settings.
 - **Displays**: a display can keep a pack of its own while the rest follow the common
   one and its rotation.
+- Fixed: when YouTube asked to wait, Loopscape went on asking, which prolonged it. It now pauses
+  for 5 minutes at a time and the panel says so. A rate limit could also have been remembered
+  as "this song has no clip" for a month.
 - Displays showing the same pack share one decoder.
 - Fixed: Loopscape froze while macOS waited for an answer to the System Audio Recording prompt.
+- Fixed, from 2.0:
+  - A clip whose network died at its start or during a seek left a black or frozen desktop for
+    the rest of the song. It now gives way to the pack.
+  - Switching clips off and on quickly, or skipping forward and back, could leave the pack in
+    place of the clip.
+  - A pack changed while the song was paused cost that song its clip.
+  - With no packs installed the desktop could turn black after the displays slept.
+  - A typing slip in `clips.json` erased everything remembered in it.
 
 ## 2.0
 

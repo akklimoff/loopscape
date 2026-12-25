@@ -82,11 +82,7 @@ struct PanelView: View {
                 HStack(spacing: 7) {
                     Text(model.notice ?? state.status.text).foregroundColor(.dim).lineLimit(1)
                         .help(model.notice ?? state.status.text)
-                    if model.notice == nil, let action = state.status.action {
-                        Button(action.title) { model.perform(.status(action)) }
-                            .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundColor(accent)
-                            .fixedSize()
-                    }
+                    if model.notice == nil { statusAction }
                 }
             }
             Spacer(minLength: 0)
@@ -96,9 +92,22 @@ struct PanelView: View {
         .offset(x: isCompact ? 120 : 18, y: isCompact ? 22 : 234)
     }
 
+    @ViewBuilder private var statusAction: some View {
+        if let action = state.status.action {
+            Button(action.title) { model.perform(.status(action)) }
+                .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundColor(accent)
+                .fixedSize()
+        }
+    }
+
+    private var searchAgain: some View {
+        Button(Lang.t("Look for a clip again", "Поискать клип ещё раз")) { model.perform(.searchAgain) }
+    }
+
     private var more: some View {
         Menu {
             if state.shown == .pack {
+                if state.canSearchAgain { searchAgain }
                 Button(Lang.t("Show file in Finder", "Показать файл в Finder")) { model.perform(.revealPack) }
                 if state.hasOwnPack {
                     Button(Lang.t("Same as the other displays", "Как на остальных мониторах")) { model.perform(.followOthers) }
@@ -107,9 +116,7 @@ struct PanelView: View {
                 if state.video != nil {
                     Button(Lang.t("Open on YouTube", "Открыть на YouTube")) { model.perform(.openVideo) }
                 }
-                if state.shown == .scene {
-                    Button(Lang.t("Look for a clip again", "Поискать клип ещё раз")) { model.perform(.searchAgain) }
-                }
+                if state.canSearchAgain { searchAgain }
                 Divider()
                 Button(Lang.t("Switch clips off", "Выключить клипы")) { model.perform(.toggleClips) }
             }
@@ -136,12 +143,13 @@ struct PanelView: View {
     private func display(_ name: String, _ id: String?) -> some View {
         let isChosen = state.target == id
         return Button { model.perform(.target(display: id)) } label: {
-            Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1).padding(.horizontal, 10).frame(height: 24)
+            Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle).padding(.horizontal, 10).frame(height: 24)
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.white.opacity(isChosen ? 0.24 : 0)))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundColor(.white.opacity(isChosen ? 1 : 0.8))
+        .help(name)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
@@ -261,6 +269,13 @@ struct PanelView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain).padding(.top, 8)
+            if state.awaitsTools {
+                HStack(spacing: 7) {
+                    Text(state.status.text).foregroundColor(.dim)
+                    statusAction
+                }
+                .padding(.top, 10)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)

@@ -95,7 +95,11 @@ extension AppDelegate {
         switchPack(to: slug)
     }
 
-    @objc func nextPack() { stepPack(by: 1) }
+    /// The icon's menu names no display, whatever was chosen in the panel before.
+    @objc func nextPack() {
+        panelTarget = nil
+        stepPack(by: 1)
+    }
 
     /// Unlike a pack picked for all displays, a step leaves the ones with their own pack alone,
     /// the way rotation does.
@@ -108,11 +112,12 @@ extension AppDelegate {
         if let selectedDisplay {
             return assignPack(neighbour(of: ownPack(on: selectedDisplay) ?? currentSlug), to: selectedDisplay)
         }
+        let next = neighbour(of: pendingSlug ?? shownPack)
         clipMode.packChosen()
         defaults.set(false, forKey: Key.paused)
         if everyDisplayHasOwnPack { releaseConnectedDisplays() }
         restartTimer()
-        switchPack(to: neighbour(of: pendingSlug ?? currentSlug))
+        switchPack(to: next)
     }
 
     func returnToPack() {

@@ -6,7 +6,9 @@ import CoreImage
 /// player is already decoding; waiting for the first one doubles as the first-frame signal
 /// that lifts the curtain.
 enum StreamStill {
-    static let timeout: TimeInterval = 10
+    /// Longer than a stream may stall: one that never starts fails and gives way to the pack
+    /// before the curtain could open on a black layer.
+    static let timeout: TimeInterval = ScreenWallpaper.stallTimeout + 5
     private static let interval: TimeInterval = 0.1
 
     static func firstFrame(of player: AVPlayer, isPositioned: @escaping () -> Bool,

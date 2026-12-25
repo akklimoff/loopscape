@@ -26,11 +26,13 @@ struct PanelStatus: Equatable {
         var player: String?
         var isResolving = false
         var searchFailed = false
+        var refusedUntil: Date?
         var isPaused = false
         /// What the user sent away to see the pack; `.pack` when it was only being searched for.
         var dismissed: Shown?
         var display = Display.all
         var tools = Tools.ready
+        var hasChoice = true
         var minutes = 0
         var nextChange: Date?
     }
@@ -68,13 +70,22 @@ struct PanelStatus: Equatable {
                                      : Lang.t("Downloading for clips… \(percent)%", "Загрузка для клипов… \(percent)%"))
         } else if facts.tools == .failed {
             self.init(Lang.t("Clip tools didn't download", "Клипы не загрузились"), .installTools)
+        } else if facts.searchFailed, let until = facts.refusedUntil {
+            let left = Self.minutes(until: until, from: now)
+            self.init(Lang.t("YouTube asks to wait \(left) min", "YouTube просит подождать \(left) мин"))
         } else if facts.searchFailed {
             self.init(Lang.t("Clip search failed", "Поиск клипа не удался"), .retrySearch)
+        } else if !facts.hasChoice {
+            self.init(Lang.t("The only wallpaper", "Единственный пак"))
         } else if facts.minutes > 0, let next = facts.nextChange {
-            let left = max(1, Int((next.timeIntervalSince(now) / 60).rounded(.up)))
+            let left = Self.minutes(until: next, from: now)
             self.init(Lang.t("Changes in \(left) min", "Смена через \(left) мин"))
         } else {
             self.init(Lang.t("Set by hand", "Выбран вручную"))
         }
+    }
+
+    private static func minutes(until date: Date, from now: Date) -> Int {
+        max(1, Int((date.timeIntervalSince(now) / 60).rounded(.up)))
     }
 }
