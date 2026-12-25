@@ -64,7 +64,7 @@ page instead.
   over. A copy built from source is signed ad hoc, and macOS asks again after each rebuild.
 - The screen saver is not updated along with the app; take it from the disk image.
 - 2.1 and 2.2 sometimes do not start again after updating themselves. Open Loopscape once by hand;
-  2.2.1 fixes it for the updates that follow.
+  2.3 fixes it for the updates that follow.
 
 ### From source
 
