@@ -7,7 +7,7 @@ set -euo pipefail
 
 APP_NAME="Loopscape"
 BUNDLE_ID="com.aklimoff.loopscape"
-VERSION="2.1"
+VERSION="2.2"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The release certificate lives in the maintainer's keychain only. Without it the build is
 # signed ad hoc, and macOS asks for the app's permissions again after every rebuild.

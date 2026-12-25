@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2
+
+- Loopscape listens to the player only while something on screen moves to it: not while it is
+  paused, not while the displays sleep, and not for a clip it cannot line up because Automation was
+  declined.
+- macOS asks for the permissions in Russian on a Russian system, and so do the file dialog's buttons.
+- Choosing the **Loopscape** tile in System Settings switches the system wallpaper on. It used to
+  show a still.
+- A paused music scene stands still in the panel's preview too.
+
 ## 2.1
 
 - Clips follow Apple's Music app as well as Spotify: the same search, sync and controls, for
