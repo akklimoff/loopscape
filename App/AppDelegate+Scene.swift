@@ -63,6 +63,7 @@ extension AppDelegate {
     func show(_ scene: MusicScene) {
         wallpapers.forEach { $0.show(scene) }
         if isPaused || displaysAsleep { wallpapers.forEach { $0.pause() } }
+        refreshPanel()
     }
 
     /// The player is asked for the cover and Spotify's has to be fetched, either of which can take a
@@ -75,6 +76,7 @@ extension AppDelegate {
             DispatchQueue.main.async {
                 guard let self, let scene = self.scene, scene.trackID == trackID else { return }
                 scene.recolour(palette)
+                self.refreshPanel()
                 if let still = self.sceneStill(palette) { self.syncDesktopPicture(still: still) }
             }
         }
@@ -114,19 +116,10 @@ extension AppDelegate {
         return (try? jpeg.write(to: file, options: .atomic)) != nil ? file : nil
     }
 
-    func scenesItem() -> NSMenuItem {
-        let item = NSMenuItem(title: Lang.t("Music scene when there is no clip", "Сцена под музыку, если нет клипа"),
-                              action: #selector(toggleScenes), keyEquivalent: "")
-        item.target = self
-        item.indentationLevel = 1
-        item.state = clipMode.hasScenes ? .on : .off
-        return item
-    }
-
-    @objc func toggleScenes() {
+    func toggleScenes() {
         let enabled = !clipMode.hasScenes
         defaults.set(enabled, forKey: Key.scenes)
         apply(clipMode.setScenes(enabled))
-        refreshMenu()
+        refreshPanel()
     }
 }

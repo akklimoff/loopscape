@@ -19,7 +19,7 @@ window mode uses: one per display for packs, one shared for a clip.
 | `App/SystemMode.swift` | The state machine: windows or surfaces, when to repair, when to give up; no I/O |
 | `App/SystemWallpaper.swift` | The app's end: surfaces, the message port, the extension's exit |
 | `App/WallpaperStore.swift` | Selects the extension in the system's wallpaper record, and restores it |
-| `App/AppDelegate+System.swift` | Wires them together; menu items |
+| `App/AppDelegate+System.swift` | Wires them together |
 | `Extension/Surfaces.swift` | The extension's end: contexts, the still, reattaching to the app |
 | `Extension/Handler.swift`, `Main.swift` | The private XPC protocol macOS speaks |
 

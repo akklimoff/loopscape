@@ -54,6 +54,7 @@ extension AppDelegate {
         let show = { [weak self, weak session] in
             guard let self, let session, self.streamPlayback?.session === session else { return }
             self.wallpapers.forEach { $0.show(stream: session, on: player) }
+            self.refreshPanel()
         }
         if animated {
             awaitingFirstFrame = true
@@ -74,7 +75,10 @@ extension AppDelegate {
             os_log("stream: first frame after %{public}.2f s, still %{public}@",
                    Date().timeIntervalSince(started),
                    frame == nil ? "none, timed out" : cached ? "cached" : written ? "written" : "not written")
-            if written { self.syncDesktopPicture(still: still) }
+            if written {
+                self.syncDesktopPicture(still: still)
+                self.refreshPanel()
+            }
             self.awaitingFirstFrame = false
             self.settleCurtain()
             if frame != nil {

@@ -32,7 +32,7 @@ final class ClipToolInstaller {
     private var running = false
     private static let lastCheckedKey = "clipToolsChecked"
     private static let weights = [0.4, 0.6]
-    /// Each step rebuilds the menu, possibly while it is open.
+    /// Each step redraws the panel, possibly while it is open.
     private static let progressStep = 5
 
     init(directory: URL, swapQueue: DispatchQueue, defaults: UserDefaults = .standard) {

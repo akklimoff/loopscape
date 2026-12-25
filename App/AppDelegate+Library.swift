@@ -34,7 +34,7 @@ extension AppDelegate {
            let decoded = try? JSONDecoder().decode([Pack].self, from: data) {
             for pack in decoded { known[pack.slug] = pack }
         }
-        return videoFiles.keys.sorted().map { known[$0] ?? Pack(slug: $0, ru: $0, en: $0) }
+        return videoFiles.keys.sorted().map { known[$0] ?? Pack(slug: $0, title: PackName.readable($0)) }
     }
 
     var wallpapersDirectory: URL { root.appendingPathComponent("Wallpapers") }
@@ -86,9 +86,9 @@ extension AppDelegate {
             startPlayback(slug)
             syncDesktopPicture(slug)
         }
-        // Opening the menu must not reset the countdown, so only a stopped timer is touched.
+        // Opening the panel must not reset the countdown, so only a stopped timer is touched.
         if timer == nil || packs.count < 2 { restartTimer() }
-        refreshMenu()
+        refreshPanel()
     }
 
     /// Finder copies a large clip in many writes; waiting for the burst to settle keeps
@@ -116,11 +116,7 @@ extension AppDelegate {
     }
 
     func poster(for slug: String) -> URL? {
-        for ext in ["jpg", "jpeg", "png", "heic"] {
-            let still = wallpapersDirectory.appendingPathComponent("\(slug).\(ext)")
-            if FileManager.default.fileExists(atPath: still.path) { return still }
-        }
-        return generatePoster(for: slug)
+        PanelPictures.poster(beside: url(for: slug)) ?? generatePoster(for: slug)
     }
 
     /// A clip dropped in without a still would leave the menu bar strip blurring the old

@@ -10,3 +10,4 @@
 .claude/
 .omc/
 .superpowers/
+!Tests/Fixtures/*.mp4

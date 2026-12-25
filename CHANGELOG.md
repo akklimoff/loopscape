@@ -5,8 +5,13 @@
 - Clips follow Apple's Music app as well as Spotify: the same search, sync and controls, for
   library and Apple Music tracks. With both open, the one that started playing last counts, and
   the other takes over when it pauses or stops.
-- The menu item is now **Music clips**; the setting carries over.
-- **Similar video when there is no clip**, a new menu option, off by default: a track without a
+- **A panel instead of the menu**: a live preview, transitions included, tinted by the wallpaper; a grid of
+  all packs that play under the pointer, previous / pause / next, and settings. Videos are added by dragging
+  them onto the icon or the panel. A clip can be put away for the pack and brought back, opened
+  on YouTube, or searched for again. A right click on the icon still gives a short menu.
+- Packs without an entry in `packs.json` get a readable title from the file name.
+- The setting is now called **Music clips** and carries over.
+- **Similar video when there is no clip**, a new option, off by default: a track without a
   music video gets the closest thing to one — a fan video, a live take, a lyric video — but never
   an album cover, which is told apart by its three identical preview frames.
 - Wallpaper windows no longer stay on screen, black, after they are closed on macOS 26 — seen
@@ -18,8 +23,8 @@
   the desktop. Packs, clips and transitions work the same. The wallpaper chosen before
   is put back when the mode is switched off.
 - **Music scene**: a track without a clip gets silk ribbons moved by the song, in the colours
-  of its cover, instead of the pack. macOS 14.2+; switched from the menu under Music clips.
-- **Displays** menu: a display can keep a pack of its own while the rest follow the common
+  of its cover, instead of the pack. macOS 14.2+; switched in the settings.
+- **Displays**: a display can keep a pack of its own while the rest follow the common
   one and its rotation.
 - Displays showing the same pack share one decoder.
 - Fixed: Loopscape froze while macOS waited for an answer to the System Audio Recording prompt.

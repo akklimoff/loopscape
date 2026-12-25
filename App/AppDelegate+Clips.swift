@@ -71,6 +71,7 @@ extension AppDelegate {
             }
         }
         settleCurtain()
+        refreshPanel()
     }
 
     func settleCurtain() {

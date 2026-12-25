@@ -12,6 +12,7 @@ extension AppDelegate {
         wallpapers.forEach { $0.tearDown() }
         wallpapers = NSScreen.screens.map { ScreenWallpaper(screen: $0) }
         lastFrames = NSScreen.screens.map { $0.frame }
+        refreshPanel()
     }
 
     /// setDesktopImageURL itself posts didChangeScreenParameters, so rebuilding on every
@@ -71,6 +72,7 @@ extension AppDelegate {
             wallpaper.play(player)
         }
         if isPaused || displaysAsleep { wallpapers.forEach { $0.pause() } }
+        refreshPanel()
         if curtain.isDown { awaitPackFrame() }
     }
 
@@ -109,8 +111,11 @@ extension AppDelegate {
 
     func switchPack(to slug: String) {
         let generation = streamGeneration
+        pendingSlug = slug
         curtain.whenCovered { [weak self] in
-            guard let self, self.streamGeneration == generation else { return }
+            guard let self, self.pendingSlug == slug else { return }
+            self.pendingSlug = nil
+            guard self.streamGeneration == generation else { return }
             self.applySelection(slug)
         }
     }
@@ -128,7 +133,7 @@ extension AppDelegate {
         startPlayback(slug)
         syncDesktopPicture(slug)
         markCurrentForSaver(slug)
-        refreshMenu()
+        refreshPanel()
         if hadTrack { restartTimer() }
         settleCurtain()
     }

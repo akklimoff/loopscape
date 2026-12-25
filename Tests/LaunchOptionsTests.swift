@@ -41,4 +41,11 @@ func launchOptionsTests() {
         expect(id != LaunchOptions.stillID(for: URL(string: "https://example.com/other.m3u8")!),
                "different URLs must not share a still")
     }
+
+    test("the panel can be asked for with or without a page") {
+        expectEqual(LaunchOptions.parse([]).showPanel, nil)
+        expectEqual(LaunchOptions.parse(["--show-panel"]).showPanel, "now")
+        expectEqual(LaunchOptions.parse(["--show-panel", "library"]).showPanel, "library")
+        expectEqual(LaunchOptions.parse(["--show-panel", "--play-scene"]).showPanel, "now")
+    }
 }

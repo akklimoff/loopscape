@@ -42,6 +42,13 @@ final class ClipStore {
         save(records)
     }
 
+    func forgetMiss(_ trackID: String) {
+        var records = load()
+        guard let record = records[trackID] as? [String: Any], record["video"] == nil else { return }
+        records[trackID] = nil
+        save(records)
+    }
+
     func offsets(for trackID: String) -> OffsetMap? {
         guard let record = load()[trackID] as? [String: Any], record["video"] is String else { return nil }
         if let points = record["offsets"] as? [[Double]] { return OffsetMap(stored: points) }

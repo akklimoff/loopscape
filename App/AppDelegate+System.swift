@@ -24,7 +24,7 @@ extension AppDelegate {
         system.onExtensionIdle = { [weak self] in
             self?.systemMode.extensionIdle()
             self?.updateOutputs()
-            self?.refreshMenu()
+            self?.refreshPanel()
         }
         system.onExtensionExited = { [weak self] in
             guard let self else { return }
@@ -43,7 +43,7 @@ extension AppDelegate {
             }
         }
         updateOutputs()
-        refreshMenu()
+        refreshPanel()
     }
 
     func checkSystemMode(after delay: TimeInterval) {
@@ -70,14 +70,18 @@ extension AppDelegate {
                 $0.displayID == wallpaper.displayID || (index == 0 && !known.contains($0.displayID))
             })
         }
-        curtain.attach(wallpapers.flatMap(\.curtains))
+        attachCurtains()
     }
 
-    @objc func toggleSystemMode() {
+    func attachCurtains() {
+        curtain.attach(wallpapers.flatMap(\.curtains) + [panel.model.curtain].compactMap { $0 })
+    }
+
+    func toggleSystemMode() {
         if systemMode.isOn { leaveSystemMode() } else { selectSystemWallpaper() }
     }
 
-    @objc func selectSystemWallpaper() {
+    func selectSystemWallpaper() {
         do {
             try storeFile.select()
         } catch {
@@ -105,32 +109,8 @@ extension AppDelegate {
         system = nil
         SystemWallpaper.restartAgent()
         updateOutputs()
-        refreshMenu()
+        refreshPanel()
         // The agent has to be back before it can take a desktop picture.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.repaintDesktopPicture() }
-    }
-
-    func appendSystemItems(to menu: NSMenu) {
-        guard SystemWallpaper.isSupported else { return }
-        let item = NSMenuItem(title: Lang.t("System wallpaper (experimental)", "Системные обои (эксперимент)"),
-                              action: #selector(toggleSystemMode), keyEquivalent: "")
-        item.target = self
-        item.state = systemMode.isOn ? .on : .off
-        menu.addItem(item)
-
-        let hint: String
-        switch systemMode.state {
-        case .foreign:
-            hint = Lang.t("Another wallpaper is chosen in System Settings — show Loopscape",
-                          "В Настройках выбраны другие обои — показать Loopscape")
-        case .fallback:
-            hint = Lang.t("macOS did not load the wallpaper, showing a window — try again",
-                          "macOS не загрузила обои, показано окно — повторить")
-        case .off, .enabling, .waiting, .attached:
-            return
-        }
-        let retry = NSMenuItem(title: hint, action: #selector(selectSystemWallpaper), keyEquivalent: "")
-        retry.target = self
-        menu.addItem(retry)
     }
 }

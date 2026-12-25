@@ -39,13 +39,6 @@ enum Key {
     static let similarClips = "similarClips"
 }
 
-/// The system language decides the whole UI; anything other than Russian gets English.
-enum Lang {
-    static let isRussian = (Locale.preferredLanguages.first ?? "en").hasPrefix("ru")
-
-    static func t(_ en: String, _ ru: String) -> String { isRussian ? ru : en }
-}
-
 struct Pack: Decodable {
     let slug: String
     let ru: String
@@ -54,23 +47,33 @@ struct Pack: Decodable {
     var title: String { Lang.t(en, ru) }
 }
 
+extension Pack {
+    init(slug: String, title: String) { self.init(slug: slug, ru: title, en: title) }
+}
+
 struct StreamTarget {
     let url: URL
     let position: TimeInterval
     let stillID: String
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     var wallpapers: [ScreenWallpaper] = [] {
         didSet { updateOutputs() }
     }
     var packs: [Pack] = []
     var videoFiles: [String: URL] = [:]
     var statusItem: NSStatusItem?
+    lazy var panel = PanelController()
+    let iconDrop = IconDrop()
+    /// The display chosen in the panel; nil means all of them.
+    var panelTarget: String?
     var timer: Timer?
     var libraryWatch: DispatchSourceFileSystemObject?
     var libraryReload: DispatchWorkItem?
     var currentSlug: String?
+    /// Chosen, but still waiting for the curtain to cover the pack on screen.
+    var pendingSlug: String?
     var lastFrames: [NSRect] = []
     var root = defaultRoot
     var unposterable: Set<String> = []
@@ -156,7 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     var isPaused: Bool { defaults.bool(forKey: Key.paused) }
 
-    /// The player's pause holds a clip still the way the menu's Pause holds everything.
+    /// The player's pause holds a clip still the way the panel's Pause holds everything.
     var displaysAsleep = false
     let pathMonitor = NWPathMonitor()
     var terminationSignal: DispatchSourceSignal?
@@ -178,7 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if defaults.object(forKey: Key.minutes) == nil { defaults.set(15, forKey: Key.minutes) }
         // A wallpaper that vanishes after a reboot is useless, so opt in once and let the
-        // menu switch it off afterwards.
+        // panel switch it off afterwards.
         if defaults.object(forKey: Key.loginAsked) == nil {
             defaults.set(true, forKey: Key.loginAsked)
             try? SMAppService.mainApp.register()
@@ -205,11 +208,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         clipSource = OnDemandYtDlp(directories: { YtDlp.defaultDirectories() + [toolsBin] }, format: clipFormat)
         resolver = ClipResolver(store: store, source: clipSource)
         resolver?.findsSimilar = defaults.bool(forKey: Key.similarClips)
-        clipTools.onChange = { [weak self] in self?.refreshMenu() }
+        clipTools.onChange = { [weak self] in self?.refreshPanel() }
         clipTools.onInstalled = { [weak self] in
             guard let self else { return }
             self.apply(self.clipMode.retryFailed())
-            self.refreshMenu()
+            self.refreshPanel()
         }
         _ = clipMode.setScenes(Self.canDrawScenes && defaults.object(forKey: Key.scenes) as? Bool ?? true)
         apply(clipMode.setEnabled(defaults.bool(forKey: Key.clips)))
@@ -224,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 "\($0.menuTitle), \($0.isPlaying ? "playing" : "paused")\($0.reportsPosition ? " at \(Int($0.position)) s" : "")"
             } ?? "nothing")
             self.apply(self.clipMode.trackChanged(track))
-            self.refreshMenu()
+            self.refreshPanel()
         }
         nowPlaying.start()
 
@@ -259,6 +262,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if let wanted = options.systemWallpaper, SystemWallpaper.isSupported {
             if wanted { selectSystemWallpaper() } else if systemMode.isOn { leaveSystemMode() }
+        }
+        if let page = options.showPanel.flatMap(PanelModel.Page.init), let button = statusItem?.button {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.panel.open(under: button, page: page) }
         }
         if options.playScene { startScene("debug-scene") }
         if let url = options.playURL {

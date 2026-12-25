@@ -99,6 +99,7 @@ extension AppDelegate {
         } else {
             wallpapers.forEach { $0.tearDown() }
             wallpapers = []
+            refreshPanel()
         }
     }
 }

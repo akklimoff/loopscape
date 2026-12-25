@@ -45,6 +45,8 @@ struct ClipMode {
         case resolving(trackID: String, generation: Int)
         case showing(trackID: String)
         case missing(trackID: String)
+        /// Put away for a pack while it was on screen.
+        case dismissed(trackID: String, Shown)
         /// Searched for and not found, unlike a track whose clip broke or was sent away.
         case clipless(trackID: String)
         /// A network or tool failure says nothing about the track, so the next play event of
@@ -52,9 +54,7 @@ struct ClipMode {
         case failed(trackID: String)
     }
 
-    private enum Shown {
-        case pack, clip, scene
-    }
+    typealias Shown = PanelStatus.Shown
 
     private(set) var isEnabled: Bool
     private(set) var hasScenes: Bool
@@ -66,7 +66,7 @@ struct ClipMode {
     /// a reading revealed. Before it, where the song was cannot be told from where it is.
     private var lastMoved = Date.distantPast
     private static let readingJump: TimeInterval = 0.3
-    private var shown = Shown.pack
+    private(set) var shown = Shown.pack
     private var clipOnScreen: Bool { shown == .clip }
     private(set) var offsets = OffsetMap()
     private var retriedTrackID: String?
@@ -105,6 +105,17 @@ struct ClipMode {
     }
 
     var isSceneShown: Bool { shown == .scene }
+
+    /// What the playing track had on screen before a pack was picked over it.
+    var dismissed: Shown? {
+        guard case .dismissed(_, let shown) = phase, track?.isPlaying == true else { return nil }
+        return shown
+    }
+
+    var hasFailed: Bool {
+        if case .failed = phase { return true }
+        return false
+    }
 
     var isResolving: Bool {
         if case .resolving = phase { return true }
@@ -152,7 +163,7 @@ struct ClipMode {
                 return new.isPlaying ? [.resume] : [.pause, .pauseTimeout(after: Self.pauseLimit)]
             case .idle:
                 return new.isPlaying ? start(new) : []
-            case .missing:
+            case .missing, .dismissed:
                 return []
             case .clipless:
                 if new.isPlaying { return shown == .scene ? [.resume] : showScene(for: new) }
@@ -243,8 +254,15 @@ struct ClipMode {
     /// it back; the next track does.
     mutating func packChosen() {
         generation += 1
-        shown = .pack
-        phase = track.map { .missing(trackID: $0.id) } ?? .idle
+        defer { shown = .pack }
+        guard let track else { return phase = .idle }
+        if case .dismissed = phase { return }
+        phase = shown == .pack ? .missing(trackID: track.id) : .dismissed(trackID: track.id, shown)
+    }
+
+    mutating func bringBack() -> [ClipEffect] {
+        guard isEnabled, dismissed != nil, let track else { return [] }
+        return start(track)
     }
 
     /// Called after the wallpaper has already fallen back to the pack. Offline a search would

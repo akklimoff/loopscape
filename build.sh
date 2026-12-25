@@ -14,7 +14,7 @@ if [[ "${1:-}" == "--test" ]]; then
     mkdir -p "$HERE/.build"
     echo "==> compiling tests"
     swiftc -swift-version 5 -target arm64-apple-macosx13.0 \
-        -o "$HERE/.build/tests" "$HERE"/Clips/*.swift "$HERE/App/LaunchOptions.swift" "$HERE/App/Player.swift" "$HERE/App/ActivePlayer.swift" "$HERE/App/Track.swift" "$HERE/App/ClipMode.swift" "$HERE/App/Curtain.swift" "$HERE/App/ClipSync.swift" "$HERE/App/SystemMode.swift" "$HERE/App/WallpaperStore.swift" "$HERE/App/DisplayPacks.swift" "$HERE/App/SceneMeter.swift" "$HERE/App/ScenePalette.swift" "$HERE"/Tests/*.swift
+        -o "$HERE/.build/tests" "$HERE"/Clips/*.swift "$HERE/App/LaunchOptions.swift" "$HERE/App/Player.swift" "$HERE/App/ActivePlayer.swift" "$HERE/App/Track.swift" "$HERE/App/ClipMode.swift" "$HERE/App/Curtain.swift" "$HERE/App/ClipSync.swift" "$HERE/App/SystemMode.swift" "$HERE/App/WallpaperStore.swift" "$HERE/App/DisplayPacks.swift" "$HERE/App/SceneMeter.swift" "$HERE/App/ScenePalette.swift" "$HERE/App/Lang.swift" "$HERE/App/PanelStatus.swift" "$HERE/App/PanelTint.swift" "$HERE/App/PackName.swift" "$HERE/App/VideoImport.swift" "$HERE"/Tests/*.swift
     "$HERE/.build/tests" "$HERE/Tests/Fixtures"
     echo "==> compiling resolve"
     swiftc -swift-version 5 -O -target arm64-apple-macosx13.0 \

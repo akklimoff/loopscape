@@ -16,7 +16,7 @@ loops a video in each.
 
 - **Video wallpapers on every display**, one window per screen, re-anchored on wake and
   display changes, paused while the displays sleep.
-- **Packs and rotation** — pick a clip from the menu or rotate every 5 / 15 / 30 / 60 minutes.
+- **Packs and rotation** — pick a clip in the panel or rotate every 5 / 15 / 30 / 60 minutes.
 - **Music clips** *(2.0, Apple Music from 2.1)* — the playing track's music video becomes the wallpaper, streamed
   from YouTube and kept in sync with the song by ear. See below.
 - **Music scene** — a track without a clip gets a scene that moves to the song, in the colours
@@ -64,15 +64,18 @@ cd loopscape
 Requires Apple Silicon, macOS 13 or newer, and the Xcode command line tools
 (`xcode-select --install`). `make-dmg.sh` produces the disk image in `.build/`.
 
-Loopscape ships with no videos. The first launch creates the wallpapers folder and the menu
+Loopscape ships with no videos. The first launch creates the wallpapers folder and the panel
 says it is empty until you put something in it — see below.
 
 ## Adding wallpapers
 
-Put your clips in `~/Library/Application Support/Loopscape/Wallpapers/` as `<slug>.<ext>` in
-any container AVFoundation can play (`.mp4`, `.mov`, `.m4v`, `.ts`, ...; WebM is not one
-of them), then list them in `packs.json` one directory up (optional — a clip without an
-entry shows up under its slug):
+Drag a video onto the menu bar icon or into the panel that opens under it, or use **Add a
+video…** at the end of the wallpapers grid. It is copied into
+`~/Library/Application Support/Loopscape/Wallpapers/` and shown at once.
+
+Files put into that folder by hand as `<slug>.<ext>` work the same, in any container
+AVFoundation can play (`.mp4`, `.mov`, `.m4v`, `.ts`, ...; WebM is not one of them). Titles
+come from the file names; `packs.json` one directory up can give better ones:
 
 ```json
 [
@@ -98,22 +101,32 @@ window stack, so a video alone leaves the old wallpaper showing through the top 
 Loopscape paints the system wallpaper with the clip's still on every switch, and the seam
 disappears.
 
-## Menu
+## Panel
 
-The status item is the entire interface: pick a pack, set the rotation interval (5 / 15 /
-30 / 60 minutes, or off), jump to the next one, pause, see the current track, toggle
-**Music clips**, choose the **Transition**, open the wallpapers folder, toggle **Launch at
-login**, quit. With an interval set, choosing a pack shows it now and restarts the countdown; with the
-interval off, whatever is showing is kept across restarts.
+A click on the menu bar icon opens a panel with a live preview of the desktop, transitions
+included, tinted by what is on it. A right click brings a short menu: pause, next wallpaper, quit.
+
+- **Main view**: what is showing and why, previous / pause / next, the rotation interval (5 /
+  15 / 30 / 60 minutes, or off) and **Clips on**. During a clip or a scene the transport gives
+  way to **Back to the pack**; the clip can then be brought back until the song ends.
+- **All wallpapers** (the grid button): every pack with its poster, playing under the pointer.
+  Choosing one restarts the countdown; with the interval off, it is kept across restarts.
+- **Displays**, with more than one connected: a pack chosen for one display stays there while
+  the rest follow the common one. A pack chosen for **All** replaces it.
+- **⋯**: show the pack's file, open the clip on YouTube, look for a clip again.
+- **Settings** (the gear): the transition, clips and scenes, the system wallpaper, launch at
+  login, quit.
+
+Escape goes back to the main view, then closes the panel.
 
 Launch at login is on by default and is backed by `SMAppService`, so it shows up in System
-Settings under Login Items. Unchecking it there and in the menu are the same switch.
+Settings under Login Items. Unchecking it there and in the panel are the same switch.
 
 The UI is Russian when the system's primary language is Russian, English otherwise.
 
 ## Music clips
 
-With **Music clips** ticked in the menu, the track playing in the Spotify desktop app or in
+With **Music clips** switched on in the panel, the track playing in the Spotify desktop app or in
 Apple's Music app brings its music video onto every display, from where the track is. It is
 off by default. With both open, the one that started playing last counts, and when it pauses
 or stops the other takes over if it is still playing.
@@ -143,7 +156,7 @@ or stops the other takes over if it is still playing.
 A track without a clip shows silk ribbons instead of the pack: bass, voice and highs move
 different ribbons, a bass hit lights them up, and the colours come from the album cover, which
 Spotify gives as an address and Music hands over itself. The next track without a clip only changes the
-colours. **Music scene when there is no clip** in the menu switches it off. A failed search
+colours. **Music scene when there is no video** in the settings switches it off. A failed search
 or a lost network still brings the pack, since a clip may yet be found. It needs macOS 14.2
 and the System Audio Recording permission; without the permission the ribbons drift by
 themselves.
@@ -154,7 +167,7 @@ themselves.
   and the `deno` runtime it needs (~90 MB, once) from their projects' GitHub releases,
   checks them against the published checksums, keeps them in `Tools/` beside the wallpapers
   folder and updates them every few days, since YouTube changes break older `yt-dlp`
-  builds. The menu shows the download's progress. A `yt-dlp` installed with Homebrew
+  builds. The panel shows the download's progress. A `yt-dlp` installed with Homebrew
   (`brew install yt-dlp`) is used instead when present.
 - **Automation → Spotify** or **Music**, asked on first use of each: Loopscape reads where the
   player is in the song. It never controls playback.
@@ -178,7 +191,7 @@ already playing when Loopscape started shows up at the next such event.
 
 ## System wallpaper (experimental)
 
-On macOS 26 the menu has **System wallpaper**, off by default. With it on there is no window
+On macOS 26 the settings have **System wallpaper**, off by default. With it on there is no window
 over the desktop: macOS loads Loopscape's wallpaper extension and shows the packs, clips and
 transitions itself, on every space and on the lock screen.
 
@@ -187,7 +200,7 @@ transitions itself, on every space and on the lock screen.
   wallpapers folder and put back when the mode is switched off.
 - While Loopscape is not running, the wallpaper stays on the current still. With no packs
   installed that is the last clip or scene, since there is no wallpaper of yours underneath.
-- Choosing another wallpaper in System Settings wins; the menu then offers to come back.
+- Choosing another wallpaper in System Settings wins; the settings then offer to come back.
 - If macOS does not load the extension, Loopscape restarts the wallpaper agent once and then
   falls back to the desktop window. After an update of the app this repair takes a few
   seconds, during which the default wallpaper may show.
@@ -216,7 +229,7 @@ pack in `current.txt` one directory up.
 - 16:9 clips are cropped top and bottom on ultrawide displays — `resizeAspectFill` never
   letterboxes.
 - Playback pauses when the displays sleep and resumes on wake.
-- Quitting from the menu keeps it closed until the next login; nothing respawns it.
+- Quitting keeps it closed until the next login; nothing respawns it.
 
 ## Development
 
@@ -227,6 +240,7 @@ pack in `current.txt` one directory up.
   command line, the way the app does
 - `./make-dmg.sh` — the release disk image
 - `Loopscape --play-scene` — show the music scene without waiting for a track
+- `Loopscape --show-panel [now|library|settings]` — open the panel at launch
 - `Loopscape --system-wallpaper on|off` — switch the system wallpaper mode at launch
 
 How music clips work inside is described in [docs/clips.md](docs/clips.md);
