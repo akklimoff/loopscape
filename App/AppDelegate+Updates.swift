@@ -10,10 +10,7 @@ extension AppDelegate {
             self?.refreshPanel()
             self?.installWhenCalm()
         }
-        updater.onReplaced = { [weak self] in
-            self?.updater.startAgainAfterExit()
-            self?.quit()
-        }
+        updater.onReplaced = { [weak self] in self?.quit() }
         updater.checkIfDue()
     }
 

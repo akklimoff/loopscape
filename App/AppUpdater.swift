@@ -24,7 +24,7 @@ final class AppUpdater {
         didSet { if state != oldValue { onChange?() } }
     }
     var onChange: (() -> Void)?
-    /// Called on main once the new app is in place and only a restart is left.
+    /// Called on main once the new app has been started and waits for this one to quit.
     var onReplaced: (() -> Void)?
 
     private let app: URL
@@ -75,10 +75,13 @@ final class AppUpdater {
         state = .installing(percent: 0)
         queue.async { [weak self] in
             guard let self else { return }
-            let result = Result { try self.replace(with: release) { fraction in
-                let percent = Int(fraction * 100) / Self.progressStep * Self.progressStep
-                DispatchQueue.main.async { if case .installing = self.state { self.state = .installing(percent: percent) } }
-            } }
+            let result = Result {
+                try self.replace(with: release) { fraction in
+                    let percent = Int(fraction * 100) / Self.progressStep * Self.progressStep
+                    DispatchQueue.main.async { if case .installing = self.state { self.state = .installing(percent: percent) } }
+                }
+                try self.startNewCopy()
+            }
             DispatchQueue.main.async {
                 self.isBusy = false
                 switch result {
@@ -169,13 +172,11 @@ final class AppUpdater {
         NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) as? [String: Any] ?? [:]
     }
 
-    /// A second copy exits while the first is still running, so the start waits for this one to end.
-    func startAgainAfterExit() {
-        let waiter = Process()
-        waiter.executableURL = URL(fileURLWithPath: "/bin/sh")
-        waiter.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$2\"",
-                            "loopscape-restart", String(ProcessInfo.processInfo.processIdentifier), app.path]
-        do { try waiter.run() } catch { os_log("update: cannot start again: %{public}@", String(describing: error)) }
+    /// The new copy is started before this one quits, and waits for it to end. A helper left behind
+    /// to do it afterwards does not always survive the app that started it.
+    private func startNewCopy() throws {
+        try Self.run("/usr/bin/open", "-n", "-g", app.path, "--args", LaunchOptions.replacing,
+                     String(ProcessInfo.processInfo.processIdentifier))
     }
 
     private static func run(_ tool: String, _ arguments: String...) throws {

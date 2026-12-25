@@ -33,6 +33,12 @@ func launchOptionsTests() {
         expectEqual(LaunchOptions.parse(["--update-feed"]).updateFeed, nil)
     }
 
+    test("the copy being replaced is named by its process") {
+        expectEqual(LaunchOptions.parse(["--replacing", "4242"]).replacedProcess, 4242)
+        for bad in ["-1", "0", "x"] { expectEqual(LaunchOptions.parse(["--replacing", bad]).replacedProcess, nil) }
+        expectEqual(LaunchOptions.parse([]).replacedProcess, nil)
+    }
+
     test("only http and https streams are accepted") {
         expectEqual(LaunchOptions.parse(["--play-url", "file:///tmp/clip.m3u8"]).playURL, nil)
         expectEqual(LaunchOptions.parse(["--play-url", "http://host/clip.m3u8"]).playURL,

@@ -8,6 +8,7 @@ struct LaunchOptions: Equatable {
     var playScene = false
     var showPanel: String?
     var updateFeed: URL?
+    var replacedProcess: pid_t?
 
     static func parse(_ arguments: [String]) -> LaunchOptions {
         var options = LaunchOptions()
@@ -25,6 +26,8 @@ struct LaunchOptions: Equatable {
                 options.showPanel = value.flatMap { $0.hasPrefix("--") ? nil : $0 } ?? "now"
             case "--update-feed":
                 options.updateFeed = value.flatMap { URL(string: $0) }.flatMap { $0.scheme == nil ? nil : $0 }
+            case LaunchOptions.replacing:
+                options.replacedProcess = value.flatMap { pid_t($0) }.flatMap { $0 > 0 ? $0 : nil }
             case "--system-wallpaper":
                 options.systemWallpaper = ["on": true, "off": false][value ?? ""]
             default:
@@ -33,6 +36,8 @@ struct LaunchOptions: Equatable {
         }
         return options
     }
+
+    static let replacing = "--replacing"
 
     private static let debugPrefix = "debug-"
 
