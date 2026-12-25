@@ -221,6 +221,7 @@ transitions itself, on every space and on the lock screen.
 - While Loopscape is not running, the wallpaper stays on the current still. With no packs
   installed that is the last clip or scene, since there is no wallpaper of yours underneath.
 - Choosing another wallpaper in System Settings wins; the settings then offer to come back.
+  Choosing the **Loopscape** tile there switches the mode on.
 - If macOS does not load the extension, Loopscape restarts the wallpaper agent once and then
   falls back to the desktop window. After an update of the app this repair takes a few
   seconds, during which the default wallpaper may show.

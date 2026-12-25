@@ -126,11 +126,16 @@ final class Surfaces {
             log.notice("attach \(id, privacy: .public) renderer context=\(context)")
         } else {
             log.notice("attach \(id, privacy: .public) no renderer, still only")
-            // The app is there but was too busy to answer in time.
             if reply == nil, let port, CFMessagePortIsValid(port) {
+                // The app is there but was too busy to answer in time.
                 queue.asyncAfter(deadline: .now() + 5) {
                     if let waiting = self.surfaces[id], waiting.host == nil { self.attach(id) }
                 }
+            } else if reply == nil, !surface.preview {
+                // It may be running with this mode off, and the user has just chosen it in Settings.
+                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                                     CFNotificationName("com.aklimoff.loopscape.chosen" as CFString),
+                                                     nil, nil, true)
             }
         }
         CATransaction.commit()

@@ -9,9 +9,25 @@ extension AppDelegate {
     }
 
     func resumeSystemMode() {
-        guard SystemWallpaper.isSupported, defaults.bool(forKey: Key.system) else { return }
+        guard SystemWallpaper.isSupported else { return }
+        SystemWallpaper.whenChosen { [weak self] in self?.adoptSystemMode() }
+        guard defaults.bool(forKey: Key.system) else { return }
         connectSystemWallpaper()
         apply(systemMode.launched())
+    }
+
+    /// Loopscape was picked in System Settings rather than here. The agent writes its record of
+    /// that a moment after it shows the wallpaper.
+    private func adoptSystemMode(attempts: Int = 5) {
+        guard !systemMode.isOn, !wasSystemModeStuck, attempts > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, !self.systemMode.isOn else { return }
+            guard self.storeFile.isSelected else { return self.adoptSystemMode(attempts: attempts - 1) }
+            os_log("system wallpaper: chosen in System Settings")
+            self.defaults.set(true, forKey: Key.system)
+            self.connectSystemWallpaper()
+            self.apply(self.systemMode.launched())
+        }
     }
 
     func connectSystemWallpaper() {
@@ -99,6 +115,7 @@ extension AppDelegate {
     func leaveSystemMode() {
         defaults.set(false, forKey: Key.system)
         systemMode.turnedOff()
+        wasSystemModeStuck = true
         systemCheck += 1
         updateOutputs()
         do {
@@ -117,6 +134,10 @@ extension AppDelegate {
         updateOutputs()
         refreshPanel()
         // The agent has to be back before it can take a desktop picture.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.repaintDesktopPicture() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self, !self.systemMode.isOn else { return }
+            self.wasSystemModeStuck = self.storeFile.isSelected
+            self.repaintDesktopPicture()
+        }
     }
 }

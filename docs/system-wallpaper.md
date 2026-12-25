@@ -25,9 +25,11 @@ window mode uses: one per pack file, whatever number of displays show it, and on
 
 ## Talking to the app
 
-The app is ad-hoc signed, so there is no team id and no App Group. The app serves a
+The app has no Apple team id, so there is no App Group. The app serves a
 `CFMessagePort`; the sandboxed extension reaches it through a `mach-lookup` exception. Darwin
-notifications tell the extension that the app is back or the still has changed.
+notifications tell the extension that the app is back or the still has changed, and tell the app,
+when it runs with the mode off, that macOS has just put the extension on screen. If the wallpaper
+record agrees, the user has chosen the tile in System Settings and the mode is switched on.
 
 ## Constraints
 
@@ -36,4 +38,8 @@ notifications tell the extension that the app is back or the still has changed.
   agent does not start it again. `SystemMode` notices the missing surfaces and restarts the agent.
 - Surfaces released while the extension lives mean another wallpaper was chosen; surfaces lost
   with the extension's process mean a fault. Only the second is repaired.
+- macOS may load the extension from any registered copy of the app, not the one in `/Applications`.
+  When a change to the extension seems to do nothing, check with
+  `pluginkit -mAvvD | grep -A3 com.aklimoff.loopscape.wallpaper` and unregister the others with
+  `pluginkit -r <path>`.
 - The wallpaper record's format is undocumented. Only its `Content` dictionaries are replaced.

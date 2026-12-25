@@ -122,6 +122,16 @@ final class SystemWallpaper {
         }
     }
 
+    /// Posted by the extension when macOS puts it on screen and no app answers.
+    static func whenChosen(_ chosen: @escaping () -> Void) {
+        onChosen = chosen
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            DispatchQueue.main.async { SystemWallpaper.onChosen?() }
+        }, "com.aklimoff.loopscape.chosen" as CFString, nil, .deliverImmediately)
+    }
+
+    private static var onChosen: (() -> Void)?
+
     static func restartAgent() {
         os_log("system wallpaper: restarting WallpaperAgent")
         let killall = Process()
