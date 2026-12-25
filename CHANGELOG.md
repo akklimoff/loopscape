@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.1
+
+- Fixed: after an update by itself Loopscape sometimes did not start again, and the wallpaper was gone
+  until the next login. Coming from 2.1 or 2.2 this can still happen once: open Loopscape by hand.
+
 ## 2.2
 
 - Loopscape listens to the player only while something on screen moves to it: not while it is
