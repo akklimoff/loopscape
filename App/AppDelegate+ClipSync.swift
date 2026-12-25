@@ -34,6 +34,8 @@ extension AppDelegate {
                 case .failure(.denied):
                     os_log("sync: no Automation access to %{public}@ — using the estimated position", player.name)
                     self.unreadablePlayers.insert(player)
+                    self.stopAligning()
+                    self.stopListening()
                     self.lineUp(playback.session, trackTime: self.clipMode.trackPosition, source: "estimate")
                 case .failure(.failed(let code)):
                     os_log("sync: %{public}@ did not answer (%d)", player.name, code)

@@ -13,7 +13,8 @@ extension AppDelegate {
     /// soundtrack can. Checked every few seconds near where the clip is expected, so a cut
     /// mid-song is caught where it happens; what is measured is kept in clips.json.
     func startAligning(videoID: String) {
-        guard #available(macOS 14.2, *) else { return }
+        // A stretch heard is placed by the player's position, so without one there is nothing to hear.
+        guard #available(macOS 14.2, *), readablePlayer != nil else { return }
         alignToken += 1
         let token = alignToken
         unconfirmedOffset = nil
@@ -56,7 +57,7 @@ extension AppDelegate {
     /// enough heard to place the clip. The first tap waits for the user to answer the
     /// permission prompt, so it is made off the main thread; those who ask meanwhile share it.
     func listenToPlayer(_ completion: @escaping (Bool) -> Void = { _ in }) {
-        guard #available(macOS 14.2, *), let player = clipMode.player else { return completion(false) }
+        guard #available(macOS 14.2, *), let player = clipMode.player, !isPaused, !displaysAsleep else { return completion(false) }
         if listenedPlayer != player { stopListening() }
         listenedPlayer = player
         guard listener == nil else { return completion(true) }
@@ -73,7 +74,9 @@ extension AppDelegate {
                 let waiters = self.listenWaiters
                 self.listenWaiters = []
                 switch result {
-                case .success(let audio): self.listener = audio
+                case .success(let audio):
+                    self.listener = audio
+                    os_log("listen: %{public}@", player.name)
                 case .failure(let error):
                     os_log("align: cannot listen to %{public}@: %{public}@", player.name, String(describing: error))
                 }
@@ -89,6 +92,7 @@ extension AppDelegate {
         guard #available(macOS 14.2, *), let audio = listener as? PlayerAudio else { return }
         listener = nil
         listenQueue.async { audio.stop() }
+        os_log("listen: stopped")
     }
 
     func stopAligning() { alignToken += 1 }

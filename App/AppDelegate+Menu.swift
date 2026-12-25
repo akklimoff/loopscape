@@ -150,12 +150,14 @@ extension AppDelegate {
         defaults.set(!isPaused, forKey: Key.paused)
         if isPaused {
             wallpapers.forEach { $0.pause() }
+            stopListening()
         } else if stream != nil {
             // The song played on while the wallpaper was paused; resuming the frozen frame
             // would leave the clip behind it by the whole pause.
             restorePlayback(clipAt: streamPosition)
         } else {
             if shouldPlay { wallpapers.forEach { $0.resume() } }
+            if scene != nil { hearForScene() }
             repaintDesktopPicture()
         }
         restartTimer()

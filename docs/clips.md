@@ -135,7 +135,8 @@ or stream failed; only the first gets a scene (`.scene`), the others get the pac
 | `App/MusicScene.swift` | The scene's state, shared by every display, and the shader |
 | `App/MetalOutput.swift` | A Metal layer on its display's refresh, without a window; the curtain uses it too |
 
-The process tap is the one alignment uses. Making it waits for the permission prompt, so it
+The process tap is the one alignment uses, and is taken down while Loopscape is paused or the
+displays sleep. Making it waits for the permission prompt, so it
 happens on its own queue; until it is there the scene runs on silence. When the song moves to
 the other player, the tap moves with it. Spotify gives the cover as an address, Music as the
 image itself (`PlayerPosition.cover`).

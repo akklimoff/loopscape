@@ -32,7 +32,7 @@ extension AppDelegate {
                 }
             case .play(let videoID, let url, let position):
                 os_log("clip: %{public}@ from %{public}.1f s", videoID, position)
-                listenToPlayer()
+                if readablePlayer != nil { listenToPlayer() }
                 startStream(StreamTarget(url: url, position: position, stillID: videoID), animated: true)
             case .pause:
                 if stream != nil { wallpapers.forEach { $0.pause() } }

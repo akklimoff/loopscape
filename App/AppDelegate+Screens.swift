@@ -38,6 +38,7 @@ extension AppDelegate {
     @objc func screensDidSleep() {
         displaysAsleep = true
         wallpapers.forEach { $0.pause() }
+        stopListening()
     }
 
     @objc func screensDidWake() {
@@ -59,6 +60,7 @@ extension AppDelegate {
             // stale while the displays slept, this is where the default would show.
             repaintDesktopPicture()
         }
+        if scene != nil { hearForScene() }
     }
 
     /// Every path that (re)creates windows starts them playing, so a paused session must
