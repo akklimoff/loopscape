@@ -1,0 +1,2 @@
+NSAudioCaptureUsageDescription = "Loopscape listens to Spotify or Music while a music video or a music scene plays, to keep it in step with the song. Only the last few seconds are held in memory; nothing is saved or sent.";
+NSAppleEventsUsageDescription = "Loopscape reads where Spotify or Music is in the song to keep the music video in sync. It never controls playback.";
