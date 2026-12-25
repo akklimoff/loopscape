@@ -223,6 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         _ = clipMode.setScenes(Self.canDrawScenes && defaults.object(forKey: Key.scenes) as? Bool ?? true)
         apply(clipMode.setEnabled(defaults.bool(forKey: Key.clips)))
+        askForPermissions()
         prepareClipTools()
         let toolsCheck = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in
             self?.prepareClipTools()
@@ -268,6 +269,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                               name: NSWorkspace.screensDidSleepNotification, object: nil)
         workspace.addObserver(self, selector: #selector(screensDidWake),
                               name: NSWorkspace.screensDidWakeNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(appLaunched),
+                              name: NSWorkspace.didLaunchApplicationNotification, object: nil)
         workspace.addObserver(self, selector: #selector(spaceChanged),
                               name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
 

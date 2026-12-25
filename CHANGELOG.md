@@ -4,6 +4,9 @@
 
 - Fixed: after an update by itself Loopscape sometimes did not start again, and the wallpaper was gone
   until the next login. Coming from 2.1 or 2.2 this can still happen once: open Loopscape by hand.
+- The permissions are asked for when Loopscape opens, or when clips are switched on, and no longer in
+  the middle of the first song. macOS can ask about Spotify or Music only while it runs, so for a
+  player that is closed the question comes when it opens.
 
 ## 2.2
 

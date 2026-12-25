@@ -46,6 +46,15 @@ enum PlayerPosition {
         }
     }
 
+    /// Returns once the user has answered, at once if they did before. macOS asks about a player
+    /// only while it runs.
+    static func requestAccess(to player: Player) {
+        guard let process = NSRunningApplication.runningApplications(withBundleIdentifier: player.bundleID).first else { return }
+        let target = NSAppleEventDescriptor(processIdentifier: process.processIdentifier)
+        guard let address = target.aeDesc else { return }
+        AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, true)
+    }
+
     enum Cover {
         case address(URL)
         case image(Data)

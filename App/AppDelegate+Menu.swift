@@ -168,6 +168,7 @@ extension AppDelegate {
         let enabled = !clipMode.isEnabled
         defaults.set(enabled, forKey: Key.clips)
         apply(clipMode.setEnabled(enabled))
+        askForPermissions()
         prepareClipTools()
         refreshPanel()
     }

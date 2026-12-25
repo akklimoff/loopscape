@@ -184,11 +184,15 @@ themselves.
   folder and checks daily for newer ones, sooner after a failed search, since YouTube changes
   break older `yt-dlp` builds. The panel shows the first download's progress. A `yt-dlp`
   installed with Homebrew only fills in until that copy is there; Homebrew's own is never touched.
-- **Automation → Spotify** or **Music**, asked on first use of each: Loopscape reads where the
-  player is in the song. It never controls playback.
-- **System Audio Recording** (macOS 14.2+), asked on first use: Loopscape listens to the
+macOS asks for both of these when Loopscape opens with clips on, or when you switch clips on, and
+not again once answered:
+
+- **System Audio Recording** (macOS 14.2+): Loopscape listens to the
   player's output only, keeps the last few seconds in memory and never saves or sends them. Declined,
   clips still play, lined up by the player's position alone.
+- **Automation → Spotify** or **Music**: Loopscape reads where the player is in the song. It never
+  controls playback. macOS can ask this only while the player runs, so for one that is closed the
+  question comes when you open it.
 
 ### What is kept on disk
 

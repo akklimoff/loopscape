@@ -26,7 +26,6 @@ final class PlayerAudio {
     private static let kept: TimeInterval = 20
 
     private let queue = DispatchQueue(label: "com.aklimoff.loopscape.player-audio")
-    let player: Player
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var aggregate = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
@@ -35,19 +34,27 @@ final class PlayerAudio {
     private var endHostTime: UInt64?
     private var format: AudioStreamBasicDescription?
 
-    private init(player: Player) {
-        self.player = player
-    }
+    private init() {}
 
     static func listen(to player: Player) throws -> PlayerAudio {
-        let listener = PlayerAudio(player: player)
+        let listener = PlayerAudio()
         do {
-            try listener.start()
+            let processes = try processes(of: player)
+            guard !processes.isEmpty else { throw Failure.notRunning }
+            try listener.start(hearing: processes)
         } catch {
             listener.stop()
             throw error
         }
         return listener
+    }
+
+    /// Starting a tap is what makes macOS ask, even one that hears nobody. Returns once the user has
+    /// answered, at once if they did before.
+    static func requestAccess() {
+        let listener = PlayerAudio()
+        try? listener.start(hearing: [])
+        listener.stop()
     }
 
     deinit { stop() }
@@ -77,9 +84,7 @@ final class PlayerAudio {
         }
     }
 
-    private func start() throws {
-        let processes = try Self.processes(of: player)
-        guard !processes.isEmpty else { throw Failure.notRunning }
+    private func start(hearing processes: [AudioObjectID]) throws {
         let description = CATapDescription(stereoMixdownOfProcesses: processes)
         description.isPrivate = true
         description.muteBehavior = .unmuted
