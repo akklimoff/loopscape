@@ -168,8 +168,17 @@ func systemModeTests() {
         expectEqual(unselected.state, .foreign)
         var idle = Mode()
         _ = idle.launched()
-        idle.extensionIdle()
+        idle.extensionIdle(isEverywhere: false)
         expectEqual(idle.state, .foreign)
+    }
+
+    test("an idle extension with Loopscape chosen everywhere is a fault, not a choice") {
+        var mode = Mode()
+        _ = mode.launched()
+        mode.extensionIdle(isEverywhere: true)
+        expectEqual(mode.state, .waiting)
+        expectEqual(mode.checked(isSelected: true, displaysAsleep: false),
+                    [.restartAgent, .check(after: Mode.graceAfterRestart)])
     }
 
     test("an exit is repaired, and losing the surfaces with it is not the user's choice") {

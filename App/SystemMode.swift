@@ -58,8 +58,10 @@ struct SystemMode {
         return []
     }
 
-    mutating func extensionIdle() {
-        if state == .waiting { state = .foreign }
+    /// With Loopscape chosen for every space this is no choice of the user's but a second or a
+    /// restarted extension without surfaces, and the pending check repairs it.
+    mutating func extensionIdle(isEverywhere: Bool) {
+        if state == .waiting, !isEverywhere { state = .foreign }
     }
 
     mutating func extensionExited() -> [Effect] {

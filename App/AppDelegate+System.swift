@@ -38,9 +38,10 @@ extension AppDelegate {
             self.apply(self.systemMode.surfacesChanged(onScreen: system.isOnScreen))
         }
         system.onExtensionIdle = { [weak self] in
-            self?.systemMode.extensionIdle()
-            self?.updateOutputs()
-            self?.refreshPanel()
+            guard let self else { return }
+            self.systemMode.extensionIdle(isEverywhere: self.storeFile.isSelectedEverywhere)
+            self.updateOutputs()
+            self.refreshPanel()
         }
         system.onExtensionExited = { [weak self] in
             guard let self else { return }
