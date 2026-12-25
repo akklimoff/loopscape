@@ -27,8 +27,8 @@ loops a video in each.
 - **A seamless menu bar** — the system wallpaper is set to each clip's still, so the
   translucent menu bar blends in.
 - **Lock screen** through the bundled screen saver, playing the same pack.
-- **System wallpaper** *(experimental, macOS 26)* — Loopscape as the wallpaper macOS itself
-  shows, lock screen included. See below.
+- **System wallpaper** *(macOS 26)* — Loopscape as the wallpaper macOS itself shows, lock screen
+  included. See below.
 - **Launch at login**, updates by itself, Russian and English UI.
 
 ## Install
@@ -214,33 +214,34 @@ most once a minute, because a run of them is what brings the refusal on.
 **Limitation:** the players announce a track only on play, pause or skip, so a track that was
 already playing when Loopscape started shows up at the next such event.
 
-## System wallpaper (experimental)
+## System wallpaper (macOS 26)
 
-On macOS 26 the settings have **System wallpaper**, off by default. With it on there is no window
-over the desktop: macOS loads Loopscape's wallpaper extension and shows the packs, clips and
-transitions itself, on every space and on the lock screen.
+On macOS 26 there is no window over the desktop: macOS loads Loopscape's wallpaper extension and
+shows the packs, clips and transitions itself, on every space and on the lock screen. There is
+nothing to switch on. macOS 13 to 15 have no such extensions and keep the desktop window.
 
-- Switching it on replaces the wallpaper and screen saver chosen in System Settings, on every
-  space and display. The previous choice is kept in `previous-wallpaper.plist` beside the
-  wallpapers folder and put back when the mode is switched off; the desktop picture under
-  Loopscape's own window then becomes the pack's still again, as without this mode.
-- While Loopscape is not running, the wallpaper stays on the current still. With no packs
-  installed that is the last clip or scene, since there is no wallpaper of yours underneath.
-- Choosing another wallpaper in System Settings wins; the settings then offer to come back.
-  Choosing the **Loopscape** tile there switches the mode on.
+- Loopscape takes over with the first video in its folder. It replaces the wallpaper and screen
+  saver chosen in System Settings, on every space and display, and keeps the previous choice in
+  `previous-wallpaper.plist` beside the wallpapers folder.
+- Without videos of your own your wallpaper is left alone, and clips play in a window over it.
+- **Put mine back** in the settings returns the previous choice, and choosing another wallpaper in
+  System Settings wins too. Loopscape then stays off the screen until you press **Show Loopscape**
+  or choose its tile in System Settings.
+- While Loopscape is not running, the wallpaper stays on the current still.
 - If macOS does not load the extension, Loopscape restarts the wallpaper agent once and then
   falls back to the desktop window. After an update of the app this repair takes a few
   seconds, during which the default wallpaper may show.
-- **Switch it off before deleting the app**, or macOS is left with a wallpaper it cannot load.
+- Opened straight from the disk image, Loopscape uses the window.
+- **Press Put mine back before deleting the app**, or macOS is left with a wallpaper it cannot load.
 
-The extension point (`com.apple.wallpaper`) is private, so a macOS update can break this mode;
-the desktop window does not depend on it. How it works is described in
+The extension point (`com.apple.wallpaper`) is private, so a macOS update can break it; the
+desktop window does not depend on it. How it works is described in
 [docs/system-wallpaper.md](docs/system-wallpaper.md).
 
 ## Lock screen
 
-The real lock screen belongs to `loginwindow` and is off-limits to third-party apps, so
-Loopscape gets there the only sanctioned way: a screen saver. `build.sh` installs
+On macOS 26 the system wallpaper covers it. Before that the lock screen belongs to `loginwindow` and
+is off-limits to third-party apps, so Loopscape gets there the only sanctioned way: a screen saver. `build.sh` installs
 `LoopscapeSaver.saver` into `~/Library/Screen Savers/`; in System Settings → **Wallpaper**
 click **Screen Saver…**, pick **Loopscape** and set *Start Screen Saver* to taste in the
 same sheet. Once the Mac locks and the idle delay passes, the saver plays the same pack the
@@ -270,7 +271,8 @@ pack in `current.txt` one directory up.
 - `Loopscape --show-panel [now|library|settings]` — open the panel at launch
 - `Loopscape --update-feed file:///path/feed.json` — rehearse an update from a local copy of
   GitHub's reply; `browser_download_url` may be a file URL too
-- `Loopscape --system-wallpaper on|off` — switch the system wallpaper mode at launch
+- `Loopscape --system-wallpaper off` — put the previous wallpaper back and draw in windows, as before
+  macOS 26, for this run; `on` chooses Loopscape again even if another wallpaper is chosen
 
 A release must be tagged `v<version>` and carry `Loopscape-<version>.dmg` as `make-dmg.sh` names
 it, or installed copies will not see it. `VERSION` is set in both `build.sh` and `make-dmg.sh`.

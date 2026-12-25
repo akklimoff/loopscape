@@ -91,9 +91,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var system: SystemWallpaper?
     var systemMode = SystemMode()
     var systemCheck = 0
-    /// Loopscape is still the chosen wallpaper after the mode was switched off, and choosing it
-    /// again there cannot be told from that.
-    var wasSystemModeStuck = false
     let options: LaunchOptions
     let nowPlaying = NowPlaying()
     var clipMode = ClipMode(isEnabled: false)
@@ -274,9 +271,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         workspace.addObserver(self, selector: #selector(spaceChanged),
                               name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
 
-        if let wanted = options.systemWallpaper, SystemWallpaper.isSupported {
-            if wanted { selectSystemWallpaper() } else if systemMode.isOn { leaveSystemMode() }
-        }
         if let page = options.showPanel.flatMap(PanelModel.Page.init), let button = statusItem?.button {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.panel.open(under: button, page: page) }
         }

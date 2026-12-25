@@ -52,7 +52,10 @@ final class SystemWallpaper {
 
     static var isSupported: Bool {
         guard #available(macOS 26, *) else { return false }
-        return FileManager.default.fileExists(atPath: bundledExtension.path)
+        // Opened from the disk image, or from a download macOS runs out of a read-only copy, the app
+        // is gone after the image is ejected and the wallpaper with it.
+        let volume = try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey])
+        return volume?.volumeIsReadOnly != true && FileManager.default.fileExists(atPath: bundledExtension.path)
     }
 
     private static let portName = "com.aklimoff.loopscape.renderer"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3
+
+- On macOS 26 Loopscape is always the wallpaper macOS itself shows, lock screen included, and the
+  switch for it is gone. The desktop window is left for macOS 13 to 15 and for when macOS does not
+  load the extension. It takes over with the first video in the folder; **Put mine back** in the
+  settings returns the wallpaper from before.
+
 ## 2.2.1
 
 - Fixed: after an update by itself Loopscape sometimes did not start again, and the wallpaper was gone

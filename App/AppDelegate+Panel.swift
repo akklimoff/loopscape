@@ -132,7 +132,7 @@ extension AppDelegate {
     private var systemState: PanelState.System {
         guard SystemWallpaper.isSupported else { return .unsupported }
         switch systemMode.state {
-        case .off: return .off
+        case .off: return packs.isEmpty ? .needsPack : .failed
         case .foreign: return .foreign
         case .fallback: return .failed
         case .enabling, .waiting, .attached: return .on
@@ -180,8 +180,8 @@ extension AppDelegate {
         case .toggleClips: toggleClips()
         case .toggleSimilar: toggleSimilarClips()
         case .toggleScenes: toggleScenes()
-        case .toggleSystem: toggleSystemMode()
-        case .showSystemWallpaper: selectSystemWallpaper()
+        case .showSystemWallpaper: if !selectSystemWallpaper() { NSSound.beep() }
+        case .restorePreviousWallpaper: restorePreviousWallpaper()
         case .toggleLogin: toggleLoginItem()
         case .installUpdate: installUpdate()
         case .openReleasePage: openReleasePage()

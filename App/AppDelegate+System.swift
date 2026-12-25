@@ -10,16 +10,35 @@ extension AppDelegate {
 
     func resumeSystemMode() {
         guard SystemWallpaper.isSupported else { return }
+        if options.systemWallpaper == false { return stayInWindows() }
         SystemWallpaper.whenChosen { [weak self] in self?.adoptSystemMode() }
-        guard defaults.bool(forKey: Key.system) else { return }
+        guard defaults.bool(forKey: Key.system), options.systemWallpaper == nil else { return }
         connectSystemWallpaper()
         apply(systemMode.launched())
+    }
+
+    /// Where macOS can draw Loopscape itself, it does. Without packs there is nothing to show between
+    /// two songs in place of the user's own wallpaper, so that one stays until the first pack.
+    /// Has to come before the first desktop picture, or the backup would hold ours.
+    func takeOverWallpaper() {
+        guard SystemWallpaper.isSupported, options.systemWallpaper != false, !systemMode.isOn, !packs.isEmpty else { return }
+        selectSystemWallpaper()
+    }
+
+    /// For trying the windows of older systems on a newer one.
+    private func stayInWindows() {
+        defaults.removeObject(forKey: Key.system)
+        guard storeFile.isSelected else { return }
+        try? storeFile.restore()
+        SystemWallpaper.restartAgent()
+        // The agent has to be back before it can take a desktop picture.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.repaintDesktopPicture() }
     }
 
     /// Loopscape was picked in System Settings rather than here. The agent writes its record of
     /// that a moment after it shows the wallpaper.
     private func adoptSystemMode(attempts: Int = 5) {
-        guard !systemMode.isOn, !wasSystemModeStuck, attempts > 0 else { return }
+        guard !systemMode.isOn, attempts > 0 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
             guard let self, !self.systemMode.isOn else { return }
             guard self.storeFile.isSelected else { return self.adoptSystemMode(attempts: attempts - 1) }
@@ -95,50 +114,38 @@ extension AppDelegate {
         curtain.attach(wallpapers.flatMap(\.curtains) + [panel.model.curtain].compactMap { $0 })
     }
 
-    func toggleSystemMode() {
-        if systemMode.isOn { leaveSystemMode() } else { selectSystemWallpaper() }
-    }
-
-    func selectSystemWallpaper() {
+    @discardableResult
+    func selectSystemWallpaper() -> Bool {
         do {
             try storeFile.select()
         } catch {
             os_log("system wallpaper: cannot select: %{public}@", error.localizedDescription)
-            NSSound.beep()
-            return
+            return false
         }
         defaults.set(true, forKey: Key.system)
         connectSystemWallpaper()
         SystemWallpaper.restartAgent()
         apply(systemMode.selected())
+        return true
     }
 
-    func leaveSystemMode() {
-        defaults.set(false, forKey: Key.system)
-        systemMode.turnedOff()
-        wasSystemModeStuck = true
-        systemCheck += 1
-        updateOutputs()
+    /// Loopscape then stays off the screen, as when another wallpaper is chosen in System Settings.
+    func restorePreviousWallpaper() {
         do {
             try storeFile.restore()
         } catch {
             os_log("system wallpaper: cannot restore: %{public}@", error.localizedDescription)
-            // Loopscape is still chosen there and shows nothing now, so another has to be picked.
+        }
+        guard !storeFile.isSelected else {
             NSSound.beep()
             if let settings = URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension") {
                 NSWorkspace.shared.open(settings)
             }
+            return
         }
-        system?.stop()
-        system = nil
+        systemMode.steppedAside()
         SystemWallpaper.restartAgent()
         updateOutputs()
         refreshPanel()
-        // The agent has to be back before it can take a desktop picture.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            guard let self, !self.systemMode.isOn else { return }
-            self.wasSystemModeStuck = self.storeFile.isSelected
-            self.repaintDesktopPicture()
-        }
     }
 }

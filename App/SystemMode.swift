@@ -45,7 +45,8 @@ struct SystemMode {
         return [.check(after: Self.graceAfterRestart)]
     }
 
-    mutating func turnedOff() { state = .off }
+    /// The user has asked for the wallpaper from before Loopscape.
+    mutating func steppedAside() { state = .foreign }
 
     mutating func surfacesChanged(onScreen: Bool) -> [Effect] {
         guard isOn else { return [] }

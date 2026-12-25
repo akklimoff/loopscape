@@ -28,8 +28,8 @@ window mode uses: one per pack file, whatever number of displays show it, and on
 The app has no Apple team id, so there is no App Group. The app serves a
 `CFMessagePort`; the sandboxed extension reaches it through a `mach-lookup` exception. Darwin
 notifications tell the extension that the app is back or the still has changed, and tell the app,
-when it runs with the mode off, that macOS has just put the extension on screen. If the wallpaper
-record agrees, the user has chosen the tile in System Settings and the mode is switched on.
+when it still draws in windows, that macOS has just put the extension on screen. If the wallpaper
+record agrees, the user has chosen the tile in System Settings and the surfaces take over.
 
 ## Constraints
 

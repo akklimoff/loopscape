@@ -15,7 +15,7 @@ struct PanelState: Equatable {
     }
 
     enum Login: Equatable { case off, on, needsApproval }
-    enum System: Equatable { case unsupported, off, on, foreign, failed }
+    enum System: Equatable { case unsupported, needsPack, on, foreign, failed }
 
     var shown = PanelStatus.Shown.pack
     var title = ""
@@ -56,8 +56,8 @@ enum PanelAction {
     case followOthers
     case rotate(minutes: Int)
     case transition(CurtainStyle)
-    case toggleClips, toggleSimilar, toggleScenes, toggleSystem, toggleLogin
-    case showSystemWallpaper
+    case toggleClips, toggleSimilar, toggleScenes, toggleLogin
+    case showSystemWallpaper, restorePreviousWallpaper
     case installUpdate, openReleasePage, toggleUpdates
     case searchAgain, openVideo, revealPack, openFolder
     case pickVideos

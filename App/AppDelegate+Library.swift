@@ -63,6 +63,7 @@ extension AppDelegate {
     func reloadLibrary() {
         packs = loadPacks()
         unposterable = []
+        takeOverWallpaper()
         if isTrackOnScreen {
             if !packs.contains(where: { $0.slug == currentSlug }) {
                 if packs.isEmpty {

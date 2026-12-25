@@ -108,10 +108,7 @@ struct PanelSettings: View {
                 }
                 group(Lang.t("System", "Система")) {
                     if state.system != .unsupported {
-                        row(Lang.t("System wallpaper", "Системные обои"),
-                            note: Lang.t("Experimental: on the lock screen too", "Эксперимент: видно и на экране блокировки"),
-                            isOn: state.system != .off, .toggleSystem)
-                        systemTrouble
+                        systemWallpaper
                         divider
                     }
                     row(Lang.t("Launch at login", "Запускать при входе"),
@@ -211,7 +208,24 @@ struct PanelSettings: View {
         .frame(minHeight: 32)
     }
 
-    @ViewBuilder private var systemTrouble: some View {
+    private var systemNote: String? {
+        switch state.system {
+        case .on: return Lang.t("On the lock screen too", "Видно и на экране блокировки")
+        case .needsPack: return Lang.t("Starts with the first video you add", "Включатся с первым твоим видео")
+        case .unsupported, .foreign, .failed: return nil
+        }
+    }
+
+    @ViewBuilder private var systemWallpaper: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(Lang.t("System wallpaper", "Системные обои"))
+                if let note = systemNote { Text(note).font(.system(size: 11)).foregroundColor(.dim) }
+            }
+            Spacer(minLength: 0)
+            if state.system == .on { link(Lang.t("Put mine back", "Вернуть мои"), .restorePreviousWallpaper) }
+        }
+        .frame(minHeight: 36)
         if state.system == .foreign || state.system == .failed {
             Button { model.perform(.showSystemWallpaper) } label: {
                 Text(state.system == .foreign

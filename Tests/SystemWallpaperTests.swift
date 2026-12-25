@@ -161,6 +161,17 @@ func systemModeTests() {
         expectEqual(mode.extensionExited(), [])
     }
 
+    test("putting the previous wallpaper back leaves the screen to it until Loopscape is chosen again") {
+        var mode = attached()
+        mode.steppedAside()
+        expect(mode.isOn && !mode.showsWindows)
+        expectEqual(mode.extensionExited(), [])
+        expectEqual(mode.surfacesChanged(onScreen: false), [])
+        expectEqual(mode.state, .foreign)
+        _ = mode.surfacesChanged(onScreen: true)
+        expectEqual(mode.state, .attached)
+    }
+
     test("at launch an unselected or idle extension means another wallpaper") {
         var unselected = Mode()
         _ = unselected.launched()
