@@ -13,6 +13,16 @@
   when a song ended with no packs installed.
 - With no packs installed, the desktop picture is left alone. A clip used to leave its still
   there for good, in place of your own wallpaper.
+- **System wallpaper** *(experimental, macOS 26, off by default)*: Loopscape can be the
+  wallpaper macOS itself shows, on every space and the lock screen, instead of a window over
+  the desktop. Packs, clips and transitions work the same. The wallpaper chosen before
+  is put back when the mode is switched off.
+- **Music scene**: a track without a clip gets silk ribbons moved by the song, in the colours
+  of its cover, instead of the pack. macOS 14.2+; switched from the menu under Music clips.
+- **Displays** menu: a display can keep a pack of its own while the rest follow the common
+  one and its rotation.
+- Displays showing the same pack share one decoder.
+- Fixed: Loopscape froze while macOS waited for an answer to the System Audio Recording prompt.
 
 ## 2.0
 

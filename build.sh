@@ -14,7 +14,7 @@ if [[ "${1:-}" == "--test" ]]; then
     mkdir -p "$HERE/.build"
     echo "==> compiling tests"
     swiftc -swift-version 5 -target arm64-apple-macosx13.0 \
-        -o "$HERE/.build/tests" "$HERE"/Clips/*.swift "$HERE/App/LaunchOptions.swift" "$HERE/App/Player.swift" "$HERE/App/ActivePlayer.swift" "$HERE/App/Track.swift" "$HERE/App/ClipMode.swift" "$HERE/App/Curtain.swift" "$HERE/App/ClipSync.swift" "$HERE"/Tests/*.swift
+        -o "$HERE/.build/tests" "$HERE"/Clips/*.swift "$HERE/App/LaunchOptions.swift" "$HERE/App/Player.swift" "$HERE/App/ActivePlayer.swift" "$HERE/App/Track.swift" "$HERE/App/ClipMode.swift" "$HERE/App/Curtain.swift" "$HERE/App/ClipSync.swift" "$HERE/App/SystemMode.swift" "$HERE/App/WallpaperStore.swift" "$HERE/App/DisplayPacks.swift" "$HERE/App/SceneMeter.swift" "$HERE/App/ScenePalette.swift" "$HERE"/Tests/*.swift
     "$HERE/.build/tests" "$HERE/Tests/Fixtures"
     echo "==> compiling resolve"
     swiftc -swift-version 5 -O -target arm64-apple-macosx13.0 \
@@ -33,10 +33,19 @@ APP="${DEST}/${APP_NAME}.app"
 
 mkdir -p "$HERE/.build"
 
+# install(1) gives every file a new inode; writing into the old one would invalidate the
+# signature of a copy that is still running.
+copy_bundle() {
+    (cd "$1" && find . -type f -print0) | while IFS= read -r -d '' file; do
+        mkdir -p "$2/$(dirname "$file")"
+        install -m "$(stat -f %Lp "$1/$file")" "$1/$file" "$2/$file"
+    done
+}
+
 if [[ ! -f "$HERE/${APP_NAME}.icns" || "$HERE/icon.png" -nt "$HERE/${APP_NAME}.icns" ]]; then
     echo "==> building icon"
     ICONSET="$HERE/.build/${APP_NAME}.iconset"
-    rm -rf "$ICONSET"; mkdir -p "$ICONSET"
+    mkdir -p "$ICONSET"
     for s in 16 32 128 256 512; do
         sips -z $s $s "$HERE/icon.png" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
         sips -z $((s*2)) $((s*2)) "$HERE/icon.png" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
@@ -46,6 +55,7 @@ fi
 
 echo "==> compiling"
 swiftc -swift-version 5 -O -target arm64-apple-macosx13.0 \
+    -import-objc-header "$HERE/App/Bridging.h" \
     -o "$HERE/.build/${APP_NAME}" "$HERE"/App/*.swift "$HERE"/Clips/*.swift
 
 SAVER_NAME="${APP_NAME}Saver"
@@ -56,7 +66,6 @@ swiftc -swift-version 5 -O -target arm64-apple-macosx13.0 \
     -o "$HERE/.build/${SAVER_NAME}" "$HERE/${SAVER_NAME}.swift"
 
 SAVER="$HERE/.build/${SAVER_NAME}.saver"
-rm -rf "$SAVER"
 mkdir -p "$SAVER/Contents/MacOS"
 cp "$HERE/.build/${SAVER_NAME}" "$SAVER/Contents/MacOS/${SAVER_NAME}"
 cat > "$SAVER/Contents/Info.plist" <<PLIST
@@ -77,10 +86,18 @@ cat > "$SAVER/Contents/Info.plist" <<PLIST
 PLIST
 codesign --force -s - "$SAVER"
 
+EXTENSION_NAME="${APP_NAME}Wallpaper"
+echo "==> compiling wallpaper extension"
+swiftc -swift-version 5 -O -target arm64-apple-macosx26.0 \
+    -parse-as-library -module-name "${EXTENSION_NAME}" \
+    -import-objc-header "$HERE/Extension/Bridging.h" -Xlinker -e -Xlinker _NSExtensionMain \
+    -o "$HERE/.build/${EXTENSION_NAME}" "$HERE"/Extension/*.swift
+
 echo "==> assembling bundle"
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$HERE/.build/${APP_NAME}" "$APP/Contents/MacOS/${APP_NAME}"
+EXTENSION="$APP/Contents/Extensions/${EXTENSION_NAME}.appex"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$EXTENSION/Contents/MacOS"
+install -m 755 "$HERE/.build/${APP_NAME}" "$APP/Contents/MacOS/${APP_NAME}"
+install -m 755 "$HERE/.build/${EXTENSION_NAME}" "$EXTENSION/Contents/MacOS/${EXTENSION_NAME}"
 cp "$HERE/${APP_NAME}.icns" "$APP/Contents/Resources/${APP_NAME}.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -100,16 +117,39 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSAudioCaptureUsageDescription</key><string>Loopscape listens to Spotify or Music while a music video plays, to keep the video lined up with the song. Only the last few seconds are held in memory; nothing is saved or sent.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>Loopscape listens to Spotify or Music while a music video or a music scene plays, to keep it in step with the song. Only the last few seconds are held in memory; nothing is saved or sent.</string>
   <key>NSAppleEventsUsageDescription</key><string>Loopscape reads where Spotify or Music is in the song to keep the music video in sync. It never controls playback.</string>
 </dict>
 </plist>
 PLIST
 
+cat > "$EXTENSION/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>${EXTENSION_NAME}</string>
+  <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
+  <key>CFBundleIdentifier</key><string>${BUNDLE_ID}.wallpaper</string>
+  <key>CFBundleExecutable</key><string>${EXTENSION_NAME}</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>EXAppExtensionAttributes</key>
+  <dict><key>EXExtensionPointIdentifier</key><string>com.apple.wallpaper</string></dict>
+</dict>
+</plist>
+PLIST
+
+codesign --force -s - --entitlements "$HERE/Extension/Extension.entitlements" "$EXTENSION"
 codesign --force -s - "$APP"
 
 if [[ $INSTALL -eq 0 ]]; then
-    cp -R "$SAVER" "$DEST/"
+    copy_bundle "$SAVER" "$DEST/${SAVER_NAME}.saver"
     echo "==> built ${APP}"
     exit 0
 fi
@@ -117,8 +157,7 @@ fi
 echo "==> installing screen saver"
 SAVER_DIR="$HOME/Library/Screen Savers"
 mkdir -p "$SAVER_DIR"
-rm -rf "${SAVER_DIR:?}/${SAVER_NAME}.saver"
-cp -R "$SAVER" "$SAVER_DIR/"
+copy_bundle "$SAVER" "$SAVER_DIR/${SAVER_NAME}.saver"
 # legacyScreenSaver keeps loaded modules cached; a restart picks up the new build.
 pkill -f legacyScreenSaver 2>/dev/null || true
 

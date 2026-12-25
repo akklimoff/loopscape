@@ -17,7 +17,13 @@ extension AppDelegate {
         alignToken += 1
         let token = alignToken
         unconfirmedOffset = nil
-        guard listenToPlayer() else { return }
+        listenToPlayer { [weak self] listening in
+            guard let self, listening, self.alignToken == token else { return }
+            self.loadSoundtrack(videoID: videoID, token: token)
+        }
+    }
+
+    func loadSoundtrack(videoID: String, token: Int) {
         if soundtrack?.videoID == videoID { return scheduleAlignCheck(videoID: videoID, token: token) }
         soundtrack = nil
         let cache = SoundtrackCache(directory: cachesDirectory.appendingPathComponent("soundtracks"))
@@ -47,31 +53,45 @@ extension AppDelegate {
     }
 
     /// Started with the clip rather than at its first check, so the first check already has
-    /// enough heard to place the clip.
-    @discardableResult
-    func listenToPlayer() -> Bool {
-        guard #available(macOS 14.2, *) else { return false }
-        guard let player = clipMode.player else { return false }
-        if let current = listener as? PlayerAudio {
-            guard current.player != player else { return true }
-            current.stop()
-            listener = nil
-        }
-        do {
-            listener = try PlayerAudio.listen(to: player)
-            return true
-        } catch {
-            os_log("align: cannot listen to %{public}@: %{public}@", player.name, String(describing: error))
-            return false
+    /// enough heard to place the clip. The first tap waits for the user to answer the
+    /// permission prompt, so it is made off the main thread; those who ask meanwhile share it.
+    func listenToPlayer(_ completion: @escaping (Bool) -> Void = { _ in }) {
+        guard #available(macOS 14.2, *), let player = clipMode.player else { return completion(false) }
+        if listenedPlayer != player { stopListening() }
+        listenedPlayer = player
+        guard listener == nil else { return completion(true) }
+        listenWaiters.append(completion)
+        guard listenWaiters.count == 1 else { return }
+        let token = listenToken
+        listenQueue.async { [weak self] in
+            let result = Result { try PlayerAudio.listen(to: player) }
+            DispatchQueue.main.async {
+                guard let self, self.listenToken == token else {
+                    if case .success(let late) = result { self?.listenQueue.async { late.stop() } }
+                    return
+                }
+                let waiters = self.listenWaiters
+                self.listenWaiters = []
+                switch result {
+                case .success(let audio): self.listener = audio
+                case .failure(let error):
+                    os_log("align: cannot listen to %{public}@: %{public}@", player.name, String(describing: error))
+                }
+                waiters.forEach { $0(self.listener != nil) }
+            }
         }
     }
 
-    func stopAligning() {
-        alignToken += 1
-        guard #available(macOS 14.2, *) else { return }
-        (listener as? PlayerAudio)?.stop()
+    func stopListening() {
+        listenToken += 1
+        listenWaiters = []
+        listenedPlayer = nil
+        guard #available(macOS 14.2, *), let audio = listener as? PlayerAudio else { return }
         listener = nil
+        listenQueue.async { audio.stop() }
     }
+
+    func stopAligning() { alignToken += 1 }
 
     func scheduleAlignCheck(videoID: String, token: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.alignEvery) { [weak self] in

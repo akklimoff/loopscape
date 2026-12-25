@@ -63,7 +63,7 @@ extension AppDelegate {
     func reloadLibrary() {
         packs = loadPacks()
         unposterable = []
-        if stream != nil {
+        if isTrackOnScreen {
             if !packs.contains(where: { $0.slug == currentSlug }) {
                 if packs.isEmpty {
                     currentSlug = nil
@@ -82,6 +82,9 @@ extension AppDelegate {
             applySelection(pick())
         } else if !packs.contains(where: { $0.slug == currentSlug }) {
             applySelection(pick())
+        } else if let slug = currentSlug, !wallpapers.allSatisfy({ isInLibrary($0.pack) }) {
+            startPlayback(slug)
+            syncDesktopPicture(slug)
         }
         // Opening the menu must not reset the countdown, so only a stopped timer is touched.
         if timer == nil || packs.count < 2 { restartTimer() }
@@ -161,30 +164,37 @@ extension AppDelegate {
     /// screen; spaceChanged repaints the others as they are entered.
     func syncDesktopPicture(_ slug: String) {
         guard let still = poster(for: slug) else { return }
-        syncDesktopPicture(still: still)
+        var own: [CGDirectDisplayID: URL] = [:]
+        for screen in NSScreen.screens {
+            own[screen.displayID] = ownPack(on: screen.displayKey).flatMap { poster(for: $0) }
+        }
+        syncDesktopPicture(still: still, displays: own)
     }
 
-    /// Only a pack's poster ever paints over a clip's still. With no packs it would stay behind
-    /// after the song, and the user's own wallpaper cannot be put back: a photo shuffle or an
-    /// aerial has no URL to remember.
-    func syncClipStill(_ still: URL) {
-        guard !packs.isEmpty else { return }
-        syncDesktopPicture(still: still)
-    }
-
-    func syncDesktopPicture(still: URL) {
+    func syncDesktopPicture(still: URL, displays: [CGDirectDisplayID: URL] = [:]) {
         desktopStill = still
+        displayStills = displays
+        // A desktop picture would take the extension's place as the system wallpaper.
+        if let system {
+            system.show(still: still, displays: displays)
+            return
+        }
+        // Only a pack's poster ever paints over the still of a clip or a scene. With no packs it
+        // would stay behind after the song, and the user's own wallpaper cannot be put back: a
+        // photo shuffle or an aerial has no URL to remember.
+        guard !packs.isEmpty else { return }
         let imageOptions: [NSWorkspace.DesktopImageOptionKey: Any] = [
             .imageScaling: NSNumber(value: NSImageScaling.scaleProportionallyUpOrDown.rawValue),
             .allowClipping: true,
         ]
         for screen in NSScreen.screens {
-            try? NSWorkspace.shared.setDesktopImageURL(still, for: screen, options: imageOptions)
+            try? NSWorkspace.shared.setDesktopImageURL(displays[screen.displayID] ?? still, for: screen,
+                                                       options: imageOptions)
         }
     }
 
     func repaintDesktopPicture() {
-        if let desktopStill { syncDesktopPicture(still: desktopStill) }
+        if let desktopStill { syncDesktopPicture(still: desktopStill, displays: displayStills) }
     }
 
     func pick() -> String {
@@ -203,7 +213,7 @@ extension AppDelegate {
     // MARK: - timer
 
     func restartTimer() {
-        guard stream == nil else { return }
+        guard !isTrackOnScreen else { return }
         timer?.invalidate()
         timer = nil
         let minutes = defaults.integer(forKey: Key.minutes)
@@ -214,7 +224,7 @@ extension AppDelegate {
         }
         let rotation = Timer(timeInterval: Double(minutes) * 60,
                              repeats: true) { [weak self] _ in
-            guard let self else { return }
+            guard let self, !self.everyDisplayHasOwnPack else { return }
             self.switchPack(to: self.pick())
         }
         rotation.tolerance = 30

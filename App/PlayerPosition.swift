@@ -46,15 +46,45 @@ enum PlayerPosition {
         }
     }
 
+    enum Cover {
+        case address(URL)
+        case image(Data)
+    }
+
+    static func cover(from player: Player) -> Cover? {
+        guard let process = NSRunningApplication.runningApplications(withBundleIdentifier: player.bundleID).first else {
+            return nil
+        }
+        let target = NSAppleEventDescriptor(processIdentifier: process.processIdentifier)
+        let track = property("pTrk", of: NSAppleEventDescriptor.null())
+        switch player {
+        case .spotify:
+            let reply = try? get(property("aUrl", of: track), from: target)
+            return reply?.stringValue.flatMap { URL(string: $0) }.map(Cover.address)
+        case .appleMusic:
+            let reply = try? get(property("pRaw", of: firstElement("cArt", of: track)), from: target)
+            return reply.map { .image($0.data) }
+        }
+    }
+
     private static func code(_ text: String) -> FourCharCode {
         text.utf8.reduce(0) { $0 << 8 | FourCharCode($1) }
     }
 
     private static func property(_ name: String, of container: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
+        specifier(want: "prop", form: "prop", NSAppleEventDescriptor(typeCode: code(name)), of: container)
+    }
+
+    private static func firstElement(_ type: String, of container: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
+        specifier(want: type, form: "indx", NSAppleEventDescriptor(int32: 1), of: container)
+    }
+
+    private static func specifier(want: String, form: String, _ selector: NSAppleEventDescriptor,
+                                  of container: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
         let specifier = NSAppleEventDescriptor.record()
-        specifier.setDescriptor(NSAppleEventDescriptor(typeCode: code("prop")), forKeyword: code("want"))
-        specifier.setDescriptor(NSAppleEventDescriptor(enumCode: code("prop")), forKeyword: code("form"))
-        specifier.setDescriptor(NSAppleEventDescriptor(typeCode: code(name)), forKeyword: code("seld"))
+        specifier.setDescriptor(NSAppleEventDescriptor(typeCode: code(want)), forKeyword: code("want"))
+        specifier.setDescriptor(NSAppleEventDescriptor(enumCode: code(form)), forKeyword: code("form"))
+        specifier.setDescriptor(selector, forKeyword: code("seld"))
         specifier.setDescriptor(container, forKeyword: code("from"))
         return specifier.coerce(toDescriptorType: code("obj ")) ?? specifier
     }

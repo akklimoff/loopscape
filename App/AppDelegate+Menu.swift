@@ -96,6 +96,7 @@ extension AppDelegate {
         intervals.submenu = submenu
         menu.addItem(intervals)
         menu.addItem(curtainItem())
+        if let displays = displaysItem() { menu.addItem(displays) }
 
         menu.addItem(.separator())
 
@@ -113,6 +114,7 @@ extension AppDelegate {
         appendClipItems(to: menu)
 
         menu.addItem(revealItem())
+        appendSystemItems(to: menu)
         menu.addItem(loginItem())
         menu.addItem(.separator())
         menu.addItem(versionItem())
@@ -140,6 +142,7 @@ extension AppDelegate {
         similar.indentationLevel = 1
         similar.state = defaults.bool(forKey: Key.similarClips) ? .on : .off
         menu.addItem(similar)
+        if Self.canDrawScenes { menu.addItem(scenesItem()) }
         guard !hasClipTools else { return }
         let hint: NSMenuItem
         switch clipTools.state {
@@ -240,6 +243,7 @@ extension AppDelegate {
         guard let slug = sender.representedObject as? String else { return }
         clipMode.packChosen()
         defaults.set(false, forKey: Key.paused)
+        if everyDisplayHasOwnPack { releaseConnectedDisplays() }
         restartTimer()
         switchPack(to: slug)
     }
@@ -309,6 +313,7 @@ extension AppDelegate {
         guard packs.count > 1 else { return }
         clipMode.packChosen()
         defaults.set(false, forKey: Key.paused)
+        if everyDisplayHasOwnPack { releaseConnectedDisplays() }
         restartTimer()
         let index = packs.firstIndex { $0.slug == currentSlug } ?? -1
         switchPack(to: packs[(index + 1) % packs.count].slug)

@@ -59,6 +59,8 @@ extension AppDelegate {
                 streamPlayback?.session.setRate(1)
                 streamPlayback?.session.jump(to: position)
                 if streamPlayback != nil { scheduleSync(after: 3) }
+            case .scene(let trackID):
+                showScene(for: trackID)
             case .leave:
                 os_log("clip: back to the pack")
                 let generation = streamGeneration

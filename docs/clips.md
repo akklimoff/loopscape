@@ -59,7 +59,8 @@ runs on, so never under a running copy.
 
 ## Similar video
 
-With the option on, a track `ClipMatching.pick` finds nothing for goes on to
+With the option on, a track `ClipMatching.pick` finds nothing for goes on, before the music
+scene is considered, to
 `ClipMatching.similar`, over the same search results. The title must still name the song, and the
 title or channel one of its artists; covers, remixes, karaoke and the like stay out, while live
 takes and lyric videos only rank lower. `VideoFrames` then compares the three preview frames
@@ -119,6 +120,23 @@ it is accepted only when the next check agrees. Then the last 18 s heard are sco
 by piece at the old and the new offset, and the change is placed where the old one stops
 fitting — where the video makes the cut, not seconds later where it was noticed. The map
 is saved to `clips.json`, and the next play of the song jumps at that point.
+
+## No clip: the music scene
+
+`ClipMode` tells a track that was searched and has no clip (`.clipless`) from one whose search
+or stream failed; only the first gets a scene (`.scene`), the others get the pack.
+
+| File | Role |
+|---|---|
+| `App/SceneMeter.swift` | The last 85 ms heard → four band levels and a bass pulse, scaled to how loud the song is |
+| `App/ScenePalette.swift` | Album cover → its strongest hues |
+| `App/MusicScene.swift` | The scene's state, shared by every display, and the shader |
+| `App/MetalOutput.swift` | A Metal layer on its display's refresh, without a window; the curtain uses it too |
+
+The process tap is the one alignment uses. Making it waits for the permission prompt, so it
+happens on its own queue; until it is there the scene runs on silence. When the song moves to
+the other player, the tap moves with it. Spotify gives the cover as an address, Music as the
+image itself (`PlayerPosition.cover`).
 
 ## Failure
 

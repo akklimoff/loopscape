@@ -40,6 +40,7 @@ extension AppDelegate {
 
     @objc func screensDidWake() {
         displaysAsleep = false
+        apply(systemMode.woke())
         if NSScreen.screens.map({ $0.frame }) != lastFrames, !NSScreen.screens.isEmpty {
             let clipAt = streamPosition
             rebuildScreens()
@@ -61,8 +62,14 @@ extension AppDelegate {
     /// Every path that (re)creates windows starts them playing, so a paused session must
     /// be re-frozen here or a display replug and launch would quietly resume it.
     func startPlayback(_ slug: String) {
-        let target = url(for: slug)
-        for wallpaper in wallpapers { wallpaper.play(target) }
+        var players: [URL: PackPlayer] = [:]
+        for pack in wallpapers.compactMap(\.pack) where !pack.hasFailed { players[pack.url] = pack }
+        for wallpaper in wallpapers {
+            let target = url(for: ownPack(on: wallpaper.displayKey) ?? slug)
+            let player = players[target] ?? PackPlayer(url: target)
+            players[target] = player
+            wallpaper.play(player)
+        }
         if isPaused || displaysAsleep { wallpapers.forEach { $0.pause() } }
         if curtain.isDown { awaitPackFrame() }
     }
@@ -74,6 +81,8 @@ extension AppDelegate {
             let position = clipMode.clipPosition ?? playerPosition ?? stream.position
             startStream(StreamTarget(url: stream.url, position: position, stillID: stream.stillID),
                         animated: awaitingFirstFrame)
+        } else if let scene {
+            show(scene)
         } else if let slug = currentSlug {
             startPlayback(slug)
             syncDesktopPicture(slug)
@@ -87,7 +96,7 @@ extension AppDelegate {
     }
 
     func checkPackFrame(_ wait: Int, until deadline: Date) {
-        guard wait == packWait, stream == nil else { return }
+        guard wait == packWait, !isTrackOnScreen else { return }
         guard wallpapers.allSatisfy(\.isShowingPack) || Date() >= deadline else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
                 self?.checkPackFrame(wait, until: deadline)
@@ -107,15 +116,20 @@ extension AppDelegate {
     }
 
     func applySelection(_ slug: String) {
-        let wasStreaming = stream != nil
+        let hadTrack = isTrackOnScreen
         stream = nil
+        scene = nil
+        if hadTrack {
+            stopAligning()
+            stopListening()
+        }
         currentSlug = slug
         rememberPin(slug)
         startPlayback(slug)
         syncDesktopPicture(slug)
         markCurrentForSaver(slug)
         refreshMenu()
-        if wasStreaming { restartTimer() }
+        if hadTrack { restartTimer() }
         settleCurtain()
     }
 }

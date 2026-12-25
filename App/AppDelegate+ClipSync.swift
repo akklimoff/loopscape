@@ -85,9 +85,11 @@ extension AppDelegate {
     }
 
     func leaveStream() {
-        guard stream != nil else { return }
+        guard isTrackOnScreen else { return }
         stream = nil
+        scene = nil
         stopAligning()
+        stopListening()
         restartTimer()
         if let slug = currentSlug {
             startPlayback(slug)

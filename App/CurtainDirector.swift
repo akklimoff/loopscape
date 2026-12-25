@@ -15,13 +15,13 @@ final class CurtainDirector {
     private var afterCover: [() -> Void] = []
     private var runningActions = false
     private var wakeToken = 0
-    private var views: [CurtainView] = []
+    private var views: [CurtainSurface] = []
 
     init(style: CurtainStyle) {
         self.style = style
     }
 
-    func attach(_ views: [CurtainView]) {
+    func attach(_ views: [CurtainSurface]) {
         self.views = views
         for view in views {
             view.source = { [weak self] in

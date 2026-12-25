@@ -1,6 +1,7 @@
 import AppKit
 import MetalKit
 import os.log
+import QuartzCore
 
 /// Field order and types must match `Uniforms` in the shader source below.
 private struct CurtainUniforms {
@@ -17,10 +18,15 @@ private struct CurtainUniforms {
     var style: Int32
 }
 
+protocol CurtainSurface: AnyObject {
+    var source: (() -> (CurtainFrame, CurtainStyle)?)? { get set }
+    var isActive: Bool { get set }
+}
+
 /// The fabric is procedural, one fragment-shader pass per frame: a few thousand stroked
 /// segments a frame would cost Core Graphics tens of milliseconds at 5K.
-final class CurtainView: MTKView, MTKViewDelegate {
-    private static let shared: (device: MTLDevice, queue: MTLCommandQueue, pipeline: MTLRenderPipelineState)? = {
+private enum CurtainRenderer {
+    static let shared: (device: MTLDevice, queue: MTLCommandQueue, pipeline: MTLRenderPipelineState)? = {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
             os_log("curtain: no Metal device")
             return nil
@@ -38,35 +44,21 @@ final class CurtainView: MTKView, MTKViewDelegate {
         }
     }()
 
-    static var isAvailable: Bool { shared != nil }
-
-    var source: (() -> (CurtainFrame, CurtainStyle)?)?
-
-    var isActive = false {
-        didSet {
-            guard isActive != oldValue else { return }
-            isHidden = !isActive
-            isPaused = !isActive
+    static func draw(_ current: (CurtainFrame, CurtainStyle)?, pass: MTLRenderPassDescriptor,
+                     drawable: CAMetalDrawable) {
+        guard let shared, let buffer = shared.queue.makeCommandBuffer(),
+              let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        if let current {
+            let size = CGSize(width: drawable.texture.width, height: drawable.texture.height)
+            var uniforms = uniforms(current.0, current.1, drawable: size)
+            encoder.setRenderPipelineState(shared.pipeline)
+            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<CurtainUniforms>.stride, index: 0)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }
+        encoder.endEncoding()
+        buffer.present(drawable)
+        buffer.commit()
     }
-
-    init(frame: NSRect) {
-        super.init(frame: frame, device: Self.shared?.device)
-        delegate = self
-        colorPixelFormat = .bgra8Unorm
-        clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        enableSetNeedsDisplay = false
-        preferredFramesPerSecond = 60
-        isPaused = true
-        isHidden = true
-        autoresizingMask = [.width, .height]
-        wantsLayer = true
-        layer?.isOpaque = false
-    }
-
-    required init(coder: NSCoder) { fatalError("not used") }
-
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     private static func uniforms(_ frame: CurtainFrame, _ style: CurtainStyle,
                                  drawable: CGSize) -> CurtainUniforms {
@@ -85,21 +77,63 @@ final class CurtainView: MTKView, MTKViewDelegate {
                                glowWidth: style.glowWidth,
                                style: style.shaderIndex)
     }
+}
+
+final class CurtainView: MTKView, MTKViewDelegate, CurtainSurface {
+    static var isAvailable: Bool { CurtainRenderer.shared != nil }
+
+    var source: (() -> (CurtainFrame, CurtainStyle)?)?
+
+    var isActive = false {
+        didSet {
+            guard isActive != oldValue else { return }
+            isHidden = !isActive
+            isPaused = !isActive
+        }
+    }
+
+    init(frame: NSRect) {
+        super.init(frame: frame, device: CurtainRenderer.shared?.device)
+        delegate = self
+        colorPixelFormat = .bgra8Unorm
+        clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        enableSetNeedsDisplay = false
+        preferredFramesPerSecond = 60
+        isPaused = true
+        isHidden = true
+        autoresizingMask = [.width, .height]
+        wantsLayer = true
+        layer?.isOpaque = false
+    }
+
+    required init(coder: NSCoder) { fatalError("not used") }
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
-        guard let shared = Self.shared,
-              let pass = currentRenderPassDescriptor, let drawable = currentDrawable,
-              let buffer = shared.queue.makeCommandBuffer(),
-              let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
-        if let current = source?() {
-            var uniforms = Self.uniforms(current.0, current.1, drawable: drawableSize)
-            encoder.setRenderPipelineState(shared.pipeline)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<CurtainUniforms>.stride, index: 0)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        guard let pass = currentRenderPassDescriptor, let drawable = currentDrawable else { return }
+        CurtainRenderer.draw(source?(), pass: pass, drawable: drawable)
+    }
+}
+
+/// The curtain for a layer tree without a window, where MTKView has no display link to run on.
+final class CurtainLayer: MetalOutput, CurtainSurface {
+    var source: (() -> (CurtainFrame, CurtainStyle)?)?
+
+    var isActive = false {
+        didSet {
+            isShown = isActive
+            isRunning = isActive
         }
-        encoder.endEncoding()
-        buffer.present(drawable)
-        buffer.commit()
+    }
+
+    init(frame: CGRect, scale: CGFloat, displayID: CGDirectDisplayID) {
+        super.init(device: CurtainRenderer.shared?.device, frame: frame, scale: scale, displayID: displayID,
+                   widestDrawable: .infinity, framesPerSecond: 60)
+    }
+
+    override func render(pass: MTLRenderPassDescriptor, drawable: CAMetalDrawable) {
+        CurtainRenderer.draw(source?(), pass: pass, drawable: drawable)
     }
 }
 

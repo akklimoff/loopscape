@@ -17,6 +17,8 @@ enum ClipEffect: Equatable {
     case pauseTimeout(after: TimeInterval)
     case pause
     case resume
+    /// The track has no clip: a scene moved by the music itself takes the screen.
+    case scene(trackID: String)
     case leave
 }
 
@@ -43,12 +45,19 @@ struct ClipMode {
         case resolving(trackID: String, generation: Int)
         case showing(trackID: String)
         case missing(trackID: String)
+        /// Searched for and not found, unlike a track whose clip broke or was sent away.
+        case clipless(trackID: String)
         /// A network or tool failure says nothing about the track, so the next play event of
         /// the same track tries again.
         case failed(trackID: String)
     }
 
+    private enum Shown {
+        case pack, clip, scene
+    }
+
     private(set) var isEnabled: Bool
+    private(set) var hasScenes: Bool
     private var phase = Phase.idle
     private var generation = 0
     private var track: Track?
@@ -57,7 +66,8 @@ struct ClipMode {
     /// a reading revealed. Before it, where the song was cannot be told from where it is.
     private var lastMoved = Date.distantPast
     private static let readingJump: TimeInterval = 0.3
-    private var clipOnScreen = false
+    private var shown = Shown.pack
+    private var clipOnScreen: Bool { shown == .clip }
     private(set) var offsets = OffsetMap()
     private var retriedTrackID: String?
     private var laterRetriedTrackID: String?
@@ -65,8 +75,9 @@ struct ClipMode {
     private var backoffUntil: Date?
     private let now: () -> Date
 
-    init(isEnabled: Bool, now: @escaping () -> Date = Date.init) {
+    init(isEnabled: Bool, hasScenes: Bool = false, now: @escaping () -> Date = Date.init) {
         self.isEnabled = isEnabled
+        self.hasScenes = hasScenes
         self.now = now
     }
 
@@ -93,6 +104,8 @@ struct ClipMode {
         clipOnScreen && track?.isPlaying == false
     }
 
+    var isSceneShown: Bool { shown == .scene }
+
     var isResolving: Bool {
         if case .resolving = phase { return true }
         return false
@@ -109,6 +122,13 @@ struct ClipMode {
         guard enabled else { return leave() }
         guard let track, track.isPlaying else { return [] }
         return start(track)
+    }
+
+    mutating func setScenes(_ enabled: Bool) -> [ClipEffect] {
+        hasScenes = enabled
+        if !enabled { return shown == .scene ? takeOff() : [] }
+        guard isEnabled, case .clipless = phase, let track, track.isPlaying else { return [] }
+        return showScene(for: track)
     }
 
     mutating func trackChanged(_ new: Track?) -> [ClipEffect] {
@@ -128,12 +148,15 @@ struct ClipMode {
                 guard let expected, abs(new.position - expected) > Self.driftAllowance else { return toggle }
                 return [.seek(position: startPosition(of: new, lead: Self.seekLead))] + toggle
             case .resolving:
-                guard clipOnScreen else { return [] }
+                guard shown != .pack else { return [] }
                 return new.isPlaying ? [.resume] : [.pause, .pauseTimeout(after: Self.pauseLimit)]
             case .idle:
                 return new.isPlaying ? start(new) : []
             case .missing:
                 return []
+            case .clipless:
+                if new.isPlaying { return shown == .scene ? [.resume] : showScene(for: new) }
+                return shown == .scene ? [.pause, .pauseTimeout(after: Self.pauseLimit)] : []
             case .failed:
                 return new.isPlaying ? start(new) : []
             }
@@ -153,20 +176,20 @@ struct ClipMode {
         switch outcome {
         case .found(let videoID, let url, let offsets):
             phase = .showing(trackID: trackID)
-            clipOnScreen = true
+            shown = .clip
             self.offsets = offsets
             let play = ClipEffect.play(videoID: videoID, url: url, position: startPosition(of: track))
             guard !track.isPlaying else { return [play] }
             return [play, .pauseTimeout(after: Self.pauseLimit - now().timeIntervalSince(trackSeen))]
         case .notFound:
-            phase = .missing(trackID: trackID)
-            return takeClipOff()
+            phase = .clipless(trackID: trackID)
+            return track.isPlaying ? showScene(for: track) : takeOff()
         case .toolMissing:
             phase = .failed(trackID: trackID)
-            return takeClipOff()
+            return takeOff()
         case .failed:
             phase = .failed(trackID: trackID)
-            var effects = takeClipOff()
+            var effects = takeOff()
             failuresInRow += 1
             if failuresInRow >= Self.failuresBeforeBackoff {
                 backoffUntil = now().addingTimeInterval(Self.backoff)
@@ -209,18 +232,18 @@ struct ClipMode {
     /// A player sends nothing while it stays paused, so the timer armed by the pause asks
     /// back; a newer event since then has armed its own.
     mutating func pauseTimedOut() -> [ClipEffect] {
-        guard clipOnScreen, let track, !track.isPlaying,
+        guard shown != .pack, let track, !track.isPlaying,
               now().timeIntervalSince(trackSeen) >= Self.pauseLimit - 0.05 else { return [] }
         generation += 1
         phase = .idle
-        return takeClipOff()
+        return takeOff()
     }
 
     /// A pack picked from the menu replaces the clip, and the track playing now does not bring
     /// it back; the next track does.
     mutating func packChosen() {
         generation += 1
-        clipOnScreen = false
+        shown = .pack
         phase = track.map { .missing(trackID: $0.id) } ?? .idle
     }
 
@@ -229,7 +252,7 @@ struct ClipMode {
     /// that is actually broken.
     mutating func streamFailed(offline: Bool = false) -> [ClipEffect] {
         guard case .showing(let trackID) = phase, let track else { return [] }
-        clipOnScreen = false
+        shown = .pack
         if offline {
             phase = .failed(trackID: trackID)
             return []
@@ -246,7 +269,7 @@ struct ClipMode {
 
     /// For a track that had nothing to show under the previous settings.
     mutating func searchAgain() -> [ClipEffect] {
-        guard isEnabled, case .missing = phase, let track, track.isPlaying else { return [] }
+        guard isEnabled, case .clipless = phase, let track, track.isPlaying else { return [] }
         return start(track)
     }
 
@@ -276,11 +299,11 @@ struct ClipMode {
         retriedTrackID = nil
         guard let query = Self.query(for: track) else {
             phase = .missing(trackID: track.id)
-            return takeClipOff()
+            return takeOff()
         }
         if let backoffUntil, now() < backoffUntil {
             phase = .failed(trackID: track.id)
-            return takeClipOff() + [.retryLater(trackID: track.id, after: backoffUntil.timeIntervalSince(now()))]
+            return takeOff() + [.retryLater(trackID: track.id, after: backoffUntil.timeIntervalSince(now()))]
         }
         phase = .resolving(trackID: track.id, generation: generation)
         return [.resolve(query, generation: generation)]
@@ -289,13 +312,19 @@ struct ClipMode {
     private mutating func leave() -> [ClipEffect] {
         generation += 1
         phase = .idle
-        return takeClipOff()
+        return takeOff()
     }
 
-    private mutating func takeClipOff() -> [ClipEffect] {
-        guard clipOnScreen else { return [] }
-        clipOnScreen = false
+    private mutating func takeOff() -> [ClipEffect] {
+        guard shown != .pack else { return [] }
+        shown = .pack
         return [.leave]
+    }
+
+    private mutating func showScene(for track: Track) -> [ClipEffect] {
+        guard hasScenes else { return takeOff() }
+        shown = .scene
+        return [.scene(trackID: track.id)]
     }
 
     private func startPosition(of track: Track, lead: TimeInterval = startLead) -> TimeInterval {

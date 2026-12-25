@@ -68,6 +68,15 @@ final class PlayerAudio {
         }
     }
 
+    /// The newest samples as they are, silence included; what a picture moves to has no time
+    /// to wait for more.
+    func latest(_ count: Int) -> (samples: [Float], sampleRate: Double)? {
+        queue.sync {
+            guard let format, samples.count >= count else { return nil }
+            return (Array(samples.suffix(count)), format.mSampleRate / Double(Self.decimation))
+        }
+    }
+
     private func start() throws {
         let processes = try Self.processes(of: player)
         guard !processes.isEmpty else { throw Failure.notRunning }

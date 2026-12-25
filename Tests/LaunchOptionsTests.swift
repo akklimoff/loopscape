@@ -1,6 +1,13 @@
 import Foundation
 
 func launchOptionsTests() {
+    test("the system wallpaper flag takes on and off only") {
+        expectEqual(LaunchOptions.parse(["--system-wallpaper", "on"]).systemWallpaper, true)
+        expectEqual(LaunchOptions.parse(["--system-wallpaper", "off"]).systemWallpaper, false)
+        expectEqual(LaunchOptions.parse(["--system-wallpaper", "yes"]).systemWallpaper, nil)
+        expectEqual(LaunchOptions.parse(["--system-wallpaper"]).systemWallpaper, nil)
+    }
+
     let url = URL(string: "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1800003600/index.m3u8")!
 
     test("no arguments means no stream") {

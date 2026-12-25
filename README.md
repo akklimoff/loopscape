@@ -19,11 +19,16 @@ loops a video in each.
 - **Packs and rotation** — pick a clip from the menu or rotate every 5 / 15 / 30 / 60 minutes.
 - **Music clips** *(2.0, Apple Music from 2.1)* — the playing track's music video becomes the wallpaper, streamed
   from YouTube and kept in sync with the song by ear. See below.
+- **Music scene** — a track without a clip gets a scene that moves to the song, in the colours
+  of its cover.
+- **A pack per display** — a display can keep its own pack while the rest rotate.
 - **Fabric transitions** *(2.0)* — every switch, pack to clip or pack to pack, passes behind
   a white fabric curtain: Silk, Loom, Fabric in the wind, Satin, or no animation.
 - **A seamless menu bar** — the system wallpaper is set to each clip's still, so the
   translucent menu bar blends in.
 - **Lock screen** through the bundled screen saver, playing the same pack.
+- **System wallpaper** *(experimental, macOS 26)* — Loopscape as the wallpaper macOS itself
+  shows, lock screen included. See below.
 - **Launch at login**, Russian and English UI.
 
 ## Install
@@ -116,15 +121,15 @@ or stops the other takes over if it is still playing.
 - **Finding the video.** Loopscape searches YouTube for the official video and checks the
   candidates against the track: artist (in Latin or Cyrillic spelling), title, length, the
   channel, and words like *live*, *lyrics* or *cover* that rule a video out. A track without
-  a good match keeps the regular packs on screen — or, with **Similar video when there is no
-  clip** switched on, brings a fan video, a live take or a lyric video of the same song. Album
+  a good match gets the music scene described below — or, with **Similar video when there is no
+  clip** switched on, a fan video, a live take or a lyric video of the same song first. Album
   covers uploaded as videos are skipped.
 - **Streaming.** The video is streamed over HLS (VP9 up to 1440p where the Mac decodes it in
   hardware, H.264 otherwise) through one player shared by every display; nothing is
   downloaded.
 - **Following the player.** Pause pauses the video; after 10 seconds of pause the packs come
   back until playback resumes. Skips, seeks and stops are followed; a track without a video
-  brings the packs back. With no packs installed, your own wallpaper shows instead, and
+  brings the music scene, or the packs when scenes are off. With no packs installed, your own wallpaper shows instead, and
   Loopscape never changes it.
 - **Staying in sync.** A music video rarely matches the album recording: an intro, a scene
   without music, a cut. Loopscape reads the player's exact position, holds the video on its
@@ -132,6 +137,16 @@ or stops the other takes over if it is still playing.
   newer it also listens to what the player plays and finds that moment in the video's own
   soundtrack every few seconds, so offsets and mid-song pauses in the video are measured
   rather than guessed — and remembered for the next play.
+
+### Music scene
+
+A track without a clip shows silk ribbons instead of the pack: bass, voice and highs move
+different ribbons, a bass hit lights them up, and the colours come from the album cover, which
+Spotify gives as an address and Music hands over itself. The next track without a clip only changes the
+colours. **Music scene when there is no clip** in the menu switches it off. A failed search
+or a lost network still brings the pack, since a clip may yet be found. It needs macOS 14.2
+and the System Audio Recording permission; without the permission the ribbons drift by
+themselves.
 
 ### Requirements and permissions
 
@@ -160,6 +175,27 @@ terms of service. The feature ships switched off; turning it on is your call.
 
 **Limitation:** the players announce a track only on play, pause or skip, so a track that was
 already playing when Loopscape started shows up at the next such event.
+
+## System wallpaper (experimental)
+
+On macOS 26 the menu has **System wallpaper**, off by default. With it on there is no window
+over the desktop: macOS loads Loopscape's wallpaper extension and shows the packs, clips and
+transitions itself, on every space and on the lock screen.
+
+- Switching it on replaces the wallpaper and screen saver chosen in System Settings, on every
+  space and display. The previous choice is kept in `previous-wallpaper.plist` beside the
+  wallpapers folder and put back when the mode is switched off.
+- While Loopscape is not running, the wallpaper stays on the current still. With no packs
+  installed that is the last clip or scene, since there is no wallpaper of yours underneath.
+- Choosing another wallpaper in System Settings wins; the menu then offers to come back.
+- If macOS does not load the extension, Loopscape restarts the wallpaper agent once and then
+  falls back to the desktop window. After an update of the app this repair takes a few
+  seconds, during which the default wallpaper may show.
+- **Switch it off before deleting the app**, or macOS is left with a wallpaper it cannot load.
+
+The extension point (`com.apple.wallpaper`) is private, so a macOS update can break this mode;
+the desktop window does not depend on it. How it works is described in
+[docs/system-wallpaper.md](docs/system-wallpaper.md).
 
 ## Lock screen
 
@@ -190,6 +226,8 @@ pack in `current.txt` one directory up.
 - `.build/resolve [--similar] "Artist" "Track" <seconds>` — resolve one track to its video from the
   command line, the way the app does
 - `./make-dmg.sh` — the release disk image
+- `Loopscape --play-scene` — show the music scene without waiting for a track
+- `Loopscape --system-wallpaper on|off` — switch the system wallpaper mode at launch
 
 How music clips work inside is described in [docs/clips.md](docs/clips.md);
 changes per version are in [CHANGELOG.md](CHANGELOG.md).
@@ -197,3 +235,6 @@ changes per version are in [CHANGELOG.md](CHANGELOG.md).
 ## License
 
 MIT
+
+Parts of `Extension/` are adapted from [Phosphene](https://github.com/kageroumado/phosphene)
+(MIT), see `Extension/LICENSE-Phosphene.txt`.

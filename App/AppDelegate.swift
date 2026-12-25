@@ -33,6 +33,9 @@ enum Key {
     /// Named when Spotify was the only player; renaming it would switch clips off for everyone.
     static let clips = "spotifyClips"
     static let curtain = "clipCurtain"
+    static let system = "systemWallpaper"
+    static let scenes = "musicScenes"
+    static let displays = "displayPacks"
     static let similarClips = "similarClips"
 }
 
@@ -59,7 +62,7 @@ struct StreamTarget {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var wallpapers: [ScreenWallpaper] = [] {
-        didSet { curtain.attach(wallpapers.map(\.curtain)) }
+        didSet { updateOutputs() }
     }
     var packs: [Pack] = []
     var videoFiles: [String: URL] = [:]
@@ -81,6 +84,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return seconds
     }
     var desktopStill: URL?
+    var system: SystemWallpaper?
+    var systemMode = SystemMode()
+    var systemCheck = 0
     let options: LaunchOptions
     let nowPlaying = NowPlaying()
     var clipMode = ClipMode(isEnabled: false)
@@ -110,6 +116,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let alignQueue = DispatchQueue(label: "com.aklimoff.loopscape.align")
     var alignToken = 0
     var listener: AnyObject?
+    var listenWaiters: [(Bool) -> Void] = []
+    var listenToken = 0
+    /// Whose output is being listened to, or is about to be once the tap is up.
+    var listenedPlayer: Player?
+    let listenQueue = DispatchQueue(label: "com.aklimoff.loopscape.listen")
+    var scene: MusicScene?
+    let sceneQueue = DispatchQueue(label: "com.aklimoff.loopscape.scene")
+    /// A clip or a scene: something that belongs to the track and has put the packs aside.
+    var isTrackOnScreen: Bool { stream != nil || scene != nil }
+    var displayPacks = DisplayPacks()
+    var displayStills: [CGDirectDisplayID: URL] = [:]
     var soundtrack: (videoID: String, bands: [[Float]])?
     /// A cold start can land past the song; the second jump is buffered and lands in time.
     var jumpedAgain = false
@@ -173,7 +190,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         try? FileManager.default.createDirectory(at: wallpapersDirectory,
                                                  withIntermediateDirectories: true)
 
+        displayPacks = DisplayPacks(defaults.dictionary(forKey: Key.displays) as? [String: String] ?? [:])
         buildStatusItem()
+        resumeSystemMode()
         reloadLibrary()
         watchLibrary()
 
@@ -192,6 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.apply(self.clipMode.retryFailed())
             self.refreshMenu()
         }
+        _ = clipMode.setScenes(Self.canDrawScenes && defaults.object(forKey: Key.scenes) as? Bool ?? true)
         apply(clipMode.setEnabled(defaults.bool(forKey: Key.clips)))
         prepareClipTools()
         let toolsCheck = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.prepareClipTools() }
@@ -237,6 +257,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         workspace.addObserver(self, selector: #selector(spaceChanged),
                               name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
 
+        if let wanted = options.systemWallpaper, SystemWallpaper.isSupported {
+            if wanted { selectSystemWallpaper() } else if systemMode.isOn { leaveSystemMode() }
+        }
+        if options.playScene { startScene("debug-scene") }
         if let url = options.playURL {
             startStream(StreamTarget(url: url, position: options.playAt, stillID: LaunchOptions.stillID(for: url)))
         }
@@ -247,7 +271,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// next launch continue from.
     func applicationWillTerminate(_ notification: Notification) {
         YtDlp.terminateRunning()
-        if stream != nil, let slug = currentSlug { syncDesktopPicture(slug) }
+        if isTrackOnScreen, let slug = currentSlug { syncDesktopPicture(slug) }
+        system?.finishServingStill()
     }
 
     /// Wallpaper is per space and setDesktopImageURL reaches only the active one, so a

@@ -4,6 +4,8 @@ import Foundation
 struct LaunchOptions: Equatable {
     var playURL: URL?
     var playAt: TimeInterval = 0
+    var systemWallpaper: Bool?
+    var playScene = false
 
     static func parse(_ arguments: [String]) -> LaunchOptions {
         var options = LaunchOptions()
@@ -15,6 +17,10 @@ struct LaunchOptions: Equatable {
                     .flatMap { ["http", "https"].contains($0.scheme ?? "") ? $0 : nil }
             case "--play-at":
                 options.playAt = max(0, value.flatMap { Double($0) } ?? 0)
+            case "--play-scene":
+                options.playScene = true
+            case "--system-wallpaper":
+                options.systemWallpaper = ["on": true, "off": false][value ?? ""]
             default:
                 continue
             }
