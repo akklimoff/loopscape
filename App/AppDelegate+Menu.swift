@@ -75,6 +75,9 @@ extension AppDelegate {
         }
         add(isPaused ? Lang.t("Resume", "Продолжить") : Lang.t("Pause", "Пауза"), #selector(togglePause))
         if packs.count > 1 { add(Lang.t("Next wallpaper", "Следующий фон"), #selector(nextPack)) }
+        if case .available(let version) = updater.state {
+            add(Lang.t("Update to \(version)", "Обновить до \(version)"), #selector(installUpdate))
+        }
         menu.addItem(.separator())
         add(Lang.t("Quit Loopscape", "Выйти из Loopscape"), #selector(quit))
         statusItem?.menu = menu

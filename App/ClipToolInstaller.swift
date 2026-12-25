@@ -1,9 +1,8 @@
-import CryptoKit
 import Foundation
 import os
 
-/// Keeps a copy of yt-dlp and deno in Application Support so that clips work without
-/// Homebrew. `bin/` holds a link per tool; yt-dlp is run through its link, which puts deno on
+/// Keeps a copy of yt-dlp and deno in Application Support so that clips need no
+/// setup and keep up with YouTube. `bin/` holds a link per tool; yt-dlp is run through its link, which puts deno on
 /// the PATH beside it.
 final class ClipToolInstaller {
     enum State: Equatable {
@@ -12,9 +11,7 @@ final class ClipToolInstaller {
         case failed
     }
 
-    struct Failure: Error, CustomStringConvertible {
-        let description: String
-    }
+    private typealias Failure = Download.Failure
 
     let directory: URL
     var binDirectory: URL { directory.appendingPathComponent("bin") }
@@ -47,16 +44,17 @@ final class ClipToolInstaller {
         }
     }
 
-    func install() {
+    func install(visibly: Bool = true) {
         guard !running else { return }
-        state = .installing(percent: 0)
-        run(visibly: true)
+        if visibly { state = .installing(percent: 0) }
+        run(visibly: visibly)
     }
 
     /// Silent: the copy in place keeps working while a newer one downloads beside it.
-    func updateIfDue() {
+    func updateIfDue(afterFailure: Bool = false) {
         let lastChecked = defaults.object(forKey: Self.lastCheckedKey) as? Date
-        guard !running, isInstalled, ClipTools.isUpdateDue(lastChecked: lastChecked, now: Date()) else { return }
+        guard !running, isInstalled,
+              ClipTools.isUpdateDue(lastChecked: lastChecked, now: Date(), afterFailure: afterFailure) else { return }
         run(visibly: false)
     }
 
@@ -104,7 +102,7 @@ final class ClipToolInstaller {
 
     private func install(_ tool: ClipTools.Tool, progress: @escaping (Double) -> Void) throws -> Bool {
         let files = FileManager.default
-        let listing = String(decoding: try Self.fetch(tool.checksums), as: UTF8.self)
+        let listing = String(decoding: try Download.data(tool.checksums), as: UTF8.self)
         guard let expected = ClipTools.checksum(of: tool.archiveName, in: listing) else {
             throw Failure(description: "no checksum published for \(tool.archiveName)")
         }
@@ -114,9 +112,9 @@ final class ClipToolInstaller {
             return false
         }
 
-        let archive = try Self.download(tool.archive, into: directory, progress: progress)
+        let archive = try Download.file(tool.archive, into: directory, progress: progress)
         defer { try? files.removeItem(at: archive) }
-        guard try Self.sha256(of: archive) == expected else {
+        guard try Download.sha256(of: archive) == expected else {
             throw Failure(description: "\(tool.archiveName) does not match its published checksum")
         }
         let staging = directory.appendingPathComponent(".\(tool.name)-new")
@@ -170,68 +168,6 @@ final class ClipToolInstaller {
         DispatchQueue.global().asyncAfter(deadline: .now() + 90, execute: deadline)
         process.waitUntilExit()
         deadline.cancel()
-    }
-
-    private static let session: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 60
-        configuration.timeoutIntervalForResource = 15 * 60
-        return URLSession(configuration: configuration)
-    }()
-
-    private static func fetch(_ url: URL) throws -> Data {
-        let done = DispatchSemaphore(value: 0)
-        var result: Result<Data, Error> = .failure(Failure(description: "\(url.lastPathComponent): no reply"))
-        session.dataTask(with: url) { data, response, error in
-            defer { done.signal() }
-            if let error { return result = .failure(error) }
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard status == 200, let data else {
-                return result = .failure(Failure(description: "\(url.lastPathComponent): status \(status)"))
-            }
-            result = .success(data)
-        }.resume()
-        done.wait()
-        return try result.get()
-    }
-
-    private static func download(_ url: URL, into directory: URL,
-                                 progress: @escaping (Double) -> Void) throws -> URL {
-        let done = DispatchSemaphore(value: 0)
-        var result: Result<URL, Error> = .failure(Failure(description: "\(url.lastPathComponent): no reply"))
-        let kept = directory.appendingPathComponent(".\(url.lastPathComponent)")
-        let task = session.downloadTask(with: url) { location, response, error in
-            defer { done.signal() }
-            if let error { return result = .failure(error) }
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard status == 200, let location else {
-                return result = .failure(Failure(description: "\(url.lastPathComponent): status \(status)"))
-            }
-            do {
-                try? FileManager.default.removeItem(at: kept)
-                try FileManager.default.moveItem(at: location, to: kept)
-                result = .success(kept)
-            } catch {
-                result = .failure(error)
-            }
-        }
-        let observation = task.progress.observe(\.fractionCompleted) { reported, _ in
-            progress(reported.fractionCompleted)
-        }
-        task.resume()
-        done.wait()
-        observation.invalidate()
-        return try result.get()
-    }
-
-    private static func sha256(of file: URL) throws -> String {
-        let handle = try FileHandle(forReadingFrom: file)
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
-            hasher.update(data: chunk)
-        }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     private static func unzip(_ archive: URL, to destination: URL) throws {

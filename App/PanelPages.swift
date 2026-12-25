@@ -93,6 +93,7 @@ struct PanelSettings: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 13) {
+                update
                 group(Lang.t("Wallpaper", "Обои")) { transition }
                 group(Lang.t("Music", "Музыка")) {
                     row(Lang.t("Music clips", "Клипы к музыке"), note: "Spotify, Apple Music", isOn: state.hasClips, .toggleClips)
@@ -116,6 +117,10 @@ struct PanelSettings: View {
                     row(Lang.t("Launch at login", "Запускать при входе"),
                         note: state.login == .needsApproval ? Lang.t("Allow it in System Settings", "Разреши в Системных настройках") : nil,
                         isOn: state.login == .on, .toggleLogin)
+                    divider
+                    row(Lang.t("Update automatically", "Обновлять автоматически"),
+                        note: Lang.t("When no music is playing", "Когда музыка не играет"),
+                        isOn: state.updatesItself, .toggleUpdates)
                 }
                 HStack {
                     Text("Loopscape \(state.version)")
@@ -147,6 +152,40 @@ struct PanelSettings: View {
         }
         .toggleStyle(PanelSwitch(accent: accent))
         .frame(minHeight: 36)
+    }
+
+    @ViewBuilder private var update: some View {
+        switch state.update {
+        case .none:
+            EmptyView()
+        case .available(let version):
+            updateLine(Lang.t("Version \(version) is out", "Вышла версия \(version)")) {
+                link(Lang.t("Update", "Обновить"), .installUpdate)
+            }
+        case .installing(let percent):
+            updateLine(percent < 100 ? Lang.t("Downloading the update… \(percent)%", "Загружаю обновление… \(percent)%")
+                                     : Lang.t("Installing the update…", "Устанавливаю обновление…")) {}
+        case .failed(let version):
+            updateLine(Lang.t("Couldn't update to \(version)", "Не обновилось")) {
+                link(Lang.t("Retry", "Повторить"), .installUpdate)
+                link(Lang.t("Download", "Скачать"), .openReleasePage)
+            }
+        }
+    }
+
+    private func updateLine<Links: View>(_ text: String, @ViewBuilder _ links: () -> Links) -> some View {
+        HStack(spacing: 12) {
+            Text(text).lineLimit(1)
+            Spacer(minLength: 0)
+            links()
+        }
+        .padding(.horizontal, 12).frame(height: 38)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.lift))
+    }
+
+    private func link(_ title: String, _ action: PanelAction) -> some View {
+        Button(title) { model.perform(action) }
+            .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundColor(accent).fixedSize()
     }
 
     private var transition: some View {

@@ -27,6 +27,12 @@ func launchOptionsTests() {
         expectEqual(LaunchOptions.parse(["--play-at", "-5"]).playAt, 0)
     }
 
+    test("an update can be rehearsed from a local feed") {
+        expectEqual(LaunchOptions.parse(["--update-feed", "file:///tmp/feed.json"]).updateFeed, URL(string: "file:///tmp/feed.json"))
+        expectEqual(LaunchOptions.parse(["--update-feed", "feed.json"]).updateFeed, nil)
+        expectEqual(LaunchOptions.parse(["--update-feed"]).updateFeed, nil)
+    }
+
     test("only http and https streams are accepted") {
         expectEqual(LaunchOptions.parse(["--play-url", "file:///tmp/clip.m3u8"]).playURL, nil)
         expectEqual(LaunchOptions.parse(["--play-url", "http://host/clip.m3u8"]).playURL,

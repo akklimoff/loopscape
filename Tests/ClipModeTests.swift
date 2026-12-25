@@ -503,6 +503,35 @@ func clipModeTests() {
         expectEqual(mode.trackChanged(track("spotify:track:A")), [.resolve(query("spotify:track:A"), generation: 4)])
     }
 
+    test("a search by hand goes past the back-off, once a minute, and does not lift it") {
+        let clock = Clock()
+        var mode = ClipMode(isEnabled: true, now: { clock.now })
+        failThree(&mode)
+        expectEqual(resolvedQuery(mode.searchByHand()), query("spotify:track:Z"))
+        expectEqual(mode.resolved(.failed, generation: 4), [])
+        expect(mode.hasFailed && mode.mustWaitToSearch)
+        expectEqual(mode.searchByHand(), [])
+        expectEqual(mode.trackChanged(track("spotify:track:A")),
+                    [.retryLater(trackID: "spotify:track:A", after: ClipMode.backoff)])
+        expectEqual(mode.searchByHand(), [])
+        clock.now += ClipMode.handPause
+        expect(!mode.mustWaitToSearch)
+        expectEqual(resolvedQuery(mode.searchByHand()), query("spotify:track:A"))
+    }
+
+    test("looking again for a clip that was not found is limited the same way") {
+        let clock = Clock()
+        var mode = ClipMode(isEnabled: true, now: { clock.now })
+        _ = mode.trackChanged(track())
+        expectEqual(mode.searchByHand(), [])
+        expect(!mode.mustWaitToSearch)
+        _ = mode.resolved(.notFound, generation: 1)
+        expectEqual(mode.searchByHand(), [.resolve(query(), generation: 2)])
+        _ = mode.resolved(.notFound, generation: 2)
+        expect(mode.canSearchAgain)
+        expectEqual(mode.searchByHand(), [])
+    }
+
     test("the network returning lifts the back-off even with nothing to retry right now") {
         var mode = ClipMode(isEnabled: true)
         failThree(&mode)

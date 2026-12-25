@@ -11,3 +11,8 @@
 .omc/
 .superpowers/
 !Tests/Fixtures/*.mp4
+
+*.p12
+*.pem
+*.key
+*.cer

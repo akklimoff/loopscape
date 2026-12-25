@@ -18,7 +18,7 @@ into the `resolve` command-line tool. `App/` holds the parts that talk to the sy
 | `Clips/ClipMatching.swift` | Scores YouTube candidates against a track |
 | `Clips/VideoFrames.swift` | Tells an album cover from a video by its preview frames |
 | `Clips/YtDlp.swift` | Runs `yt-dlp` for search, stream URLs and the soundtrack URL |
-| `Clips/ClipTools.swift`, `App/ClipToolInstaller.swift` | Downloads, verifies and updates `yt-dlp` and `deno` when Homebrew has none |
+| `Clips/ClipTools.swift`, `App/ClipToolInstaller.swift` | Downloads, verifies and updates `yt-dlp` and `deno` |
 | `Clips/ClipResolver.swift`, `Clips/ClipStore.swift` | Track → video, cached in `clips.json` with misses and offsets |
 | `App/StreamSession.swift` | One HLS item on the shared `AVQueuePlayer`: start, hold, jump, stall watchdog |
 | `App/Curtain*.swift` | The fabric transition: pure timing in `Curtain`, Metal drawing in `CurtainView`, sequencing in `CurtainDirector` |
@@ -31,7 +31,8 @@ into the `resolve` command-line tool. `App/` holds the parts that talk to the sy
 
 ## yt-dlp and deno
 
-A Homebrew `yt-dlp` (with the `deno` it installs) is used when present. Otherwise, the first
+Loopscape runs a copy of its own, which it can keep current. A Homebrew `yt-dlp` is used only
+until that copy is there, and its download is then not shown. The first
 time clips are switched on, Loopscape downloads the one-folder macOS build of `yt-dlp` and
 `deno` for Apple silicon from each project's latest GitHub release, checks each archive
 against the SHA-256 published beside it, unpacks it into `Tools/<name>/` beside the
@@ -40,7 +41,8 @@ wallpapers folder and links it from `Tools/bin/`. `yt-dlp` runs through that lin
 every run, ~16 s each. A fresh copy is run once after unpacking, since macOS assesses its
 libraries on first launch (~17 s).
 
-Every few days, while clips are on, the published checksums are fetched again; a tool whose
+Once a day while clips are on, and 3 hours after the last check when a search fails, the
+published checksums are fetched again; a tool whose
 archive changed is downloaded beside the copy in use and swapped in on the queue `yt-dlp`
 runs on, so never under a running copy.
 
@@ -142,7 +144,8 @@ image itself (`PlayerPosition.cover`).
 
 Every failure path ends at the regular packs: no video, no format at 480p or above, a
 stream that stalls, no network, no `yt-dlp`. Failed lookups are retried once after 15 s,
-again when the network returns, and back off for 15 minutes after three in a row.
+again when the network returns, and back off for 15 minutes after three in a row. A search
+by hand (`ClipMode.searchByHand`) goes past the back-off without lifting it, once a minute.
 
 YouTube sometimes takes `yt-dlp` for a bot, or limits its rate, for minutes to an hour. That is
 neither a miss nor a failure to retry: `ClipResolver` asks it nothing for 5 minutes, then tries

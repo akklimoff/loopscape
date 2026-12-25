@@ -29,7 +29,7 @@ loops a video in each.
 - **Lock screen** through the bundled screen saver, playing the same pack.
 - **System wallpaper** *(experimental, macOS 26)* — Loopscape as the wallpaper macOS itself
   shows, lock screen included. See below.
-- **Launch at login**, Russian and English UI.
+- **Launch at login**, updates by itself, Russian and English UI.
 
 ## Install
 
@@ -38,8 +38,8 @@ open it, and drag Loopscape onto the Applications folder.
 
 ### Gatekeeper
 
-The app is ad-hoc signed and **not notarized** — there is no paid Apple Developer
-certificate behind it, so macOS blocks the first launch with "Apple could not verify that
+The app is signed with a certificate of its own and **not notarized** — there is no paid Apple
+Developer account behind it, so macOS blocks the first launch with "Apple could not verify that
 this app is free of malware". To allow it:
 
 1. Open Loopscape once and let the warning appear
@@ -50,6 +50,19 @@ Or strip the quarantine flag yourself:
 ```sh
 xattr -dr com.apple.quarantine /Applications/Loopscape.app
 ```
+
+### Updates
+
+Once a day Loopscape asks GitHub for its latest release. A newer one is downloaded, checked
+against the digest GitHub publishes and the certificate the running copy is signed with, put in place of the running app
+and started, all while no music is playing and the panel is closed. **Update automatically** in the
+settings turns that off; the gear then gets a dot when a version is out, and one click installs
+it. Run from the disk image, or from a folder it cannot write to, Loopscape opens the release
+page instead.
+
+- Every release is signed with the same certificate, so the audio and Automation permissions carry
+  over. A copy built from source is signed ad hoc, and macOS asks again after each rebuild.
+- The screen saver is not updated along with the app; take it from the disk image.
 
 ### From source
 
@@ -166,9 +179,9 @@ themselves.
 - Nothing to install. The first time clips are switched on, Loopscape downloads `yt-dlp`
   and the `deno` runtime it needs (~90 MB, once) from their projects' GitHub releases,
   checks them against the published checksums, keeps them in `Tools/` beside the wallpapers
-  folder and updates them every few days, since YouTube changes break older `yt-dlp`
-  builds. The panel shows the download's progress. A `yt-dlp` installed with Homebrew
-  (`brew install yt-dlp`) is used instead when present.
+  folder and checks daily for newer ones, sooner after a failed search, since YouTube changes
+  break older `yt-dlp` builds. The panel shows the first download's progress. A `yt-dlp`
+  installed with Homebrew only fills in until that copy is there; Homebrew's own is never touched.
 - **Automation → Spotify** or **Music**, asked on first use of each: Loopscape reads where the
   player is in the song. It never controls playback.
 - **System Audio Recording** (macOS 14.2+), asked on first use: Loopscape listens to the
@@ -189,7 +202,8 @@ terms of service. The feature ships switched off; turning it on is your call.
 
 **When YouTube refuses:** now and then it takes the searches for a bot's and answers none of
 them for minutes to an hour. The packs play meanwhile, the panel says so, and Loopscape tries
-again every 5 minutes.
+again every 5 minutes. A search asked for by hand, **Retry** or **Look for a clip again**, runs at
+most once a minute, because a run of them is what brings the refusal on.
 
 **Limitation:** the players announce a track only on play, pause or skip, so a track that was
 already playing when Loopscape started shows up at the next such event.
@@ -247,7 +261,15 @@ pack in `current.txt` one directory up.
 - `./make-dmg.sh` — the release disk image
 - `Loopscape --play-scene` — show the music scene without waiting for a track
 - `Loopscape --show-panel [now|library|settings]` — open the panel at launch
+- `Loopscape --update-feed file:///path/feed.json` — rehearse an update from a local copy of
+  GitHub's reply; `browser_download_url` may be a file URL too
 - `Loopscape --system-wallpaper on|off` — switch the system wallpaper mode at launch
+
+A release must be tagged `v<version>` and carry `Loopscape-<version>.dmg` as `make-dmg.sh` names
+it, or installed copies will not see it. `VERSION` is set in both `build.sh` and `make-dmg.sh`.
+Releases are signed with the `Loopscape` identity from the maintainer's keychain; the key is never
+part of this repository. `make-dmg.sh` says so when it had to sign ad hoc instead. Installed copies
+refuse an update signed with anything else, so a lost key means one download by hand for everyone.
 
 How music clips work inside is described in [docs/clips.md](docs/clips.md);
 changes per version are in [CHANGELOG.md](CHANGELOG.md).

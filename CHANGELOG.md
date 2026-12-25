@@ -29,6 +29,11 @@
 - Fixed: when YouTube asked to wait, Loopscape went on asking, which prolonged it. It now pauses
   for 5 minutes at a time and the panel says so. A rate limit could also have been remembered
   as "this song has no clip" for a month.
+- **Updates by itself**: a new version is installed while no music is playing, or with one click
+  when that is switched off in the settings. This is the last version to be fetched by hand.
+- Loopscape now uses and updates its own copy of `yt-dlp` even when Homebrew has one, which went
+  stale until clips stopped. It looks for a newer one daily, and right after a failed search.
+- **Retry** and **Look for a clip again** work once a minute.
 - Displays showing the same pack share one decoder.
 - Fixed: Loopscape froze while macOS waited for an answer to the System Audio Recording prompt.
 - Fixed, from 2.0:

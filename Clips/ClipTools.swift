@@ -1,6 +1,6 @@
 import Foundation
 
-/// The yt-dlp and deno builds Loopscape downloads for itself when Homebrew has none: yt-dlp
+/// The yt-dlp and deno builds Loopscape downloads for itself: yt-dlp
 /// finds videos and stream URLs, and needs deno to run YouTube's player JavaScript.
 /// Both come from their projects' own GitHub releases and are checked against the
 /// checksums published beside them.
@@ -35,11 +35,13 @@ enum ClipTools {
     static let all = [deno, ytDlp]
 
     /// YouTube changes break yt-dlp every few weeks and a fixed release follows within days.
-    static let updateInterval: TimeInterval = 3 * 24 * 3600
+    static let updateInterval: TimeInterval = 24 * 3600
+    /// A failed search may be such a change, so the fix is looked for sooner.
+    static let updateIntervalAfterFailure: TimeInterval = 3 * 3600
 
-    static func isUpdateDue(lastChecked: Date?, now: Date) -> Bool {
+    static func isUpdateDue(lastChecked: Date?, now: Date, afterFailure: Bool = false) -> Bool {
         guard let lastChecked else { return true }
-        return now.timeIntervalSince(lastChecked) >= updateInterval
+        return now.timeIntervalSince(lastChecked) >= (afterFailure ? updateIntervalAfterFailure : updateInterval)
     }
 
     /// Reads `sha256sum` output: "<hex>  <name>", or "<hex> *<name>" for binary mode.

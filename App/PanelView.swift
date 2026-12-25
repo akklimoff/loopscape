@@ -102,6 +102,7 @@ struct PanelView: View {
 
     private var searchAgain: some View {
         Button(Lang.t("Look for a clip again", "Поискать клип ещё раз")) { model.perform(.searchAgain) }
+            .disabled(state.mustWaitToSearch)
     }
 
     private var more: some View {
@@ -240,6 +241,11 @@ struct PanelView: View {
             }
             footerButton("gearshape", Lang.t("Settings", "Настройки"), isOn: model.page == .settings) {
                 model.show(model.page == .settings ? .now : .settings)
+            }
+            .overlay(alignment: .topTrailing) {
+                if state.update != .none, model.page != .settings {
+                    Circle().fill(accent).frame(width: 9, height: 9).allowsHitTesting(false).accessibilityHidden(true)
+                }
             }
         }
         .padding(.horizontal, 14).padding(.bottom, 12)

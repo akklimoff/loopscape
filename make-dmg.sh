@@ -53,4 +53,7 @@ echo "==> compressing"
 hdiutil convert "$RAW" -format UDZO -imagekey zlib-level=9 -o "$OUT" >/dev/null
 rm -f "$RAW"
 
+if [[ "$(codesign -dvv "$STAGE/${APP_NAME}.app" 2>&1)" != *Authority=* ]]; then
+    echo "    (signed ad hoc: do not release this image, updates to it would lose their permissions)"
+fi
 echo "==> done: $OUT ($(du -h "$OUT" | cut -f1))"

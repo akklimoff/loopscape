@@ -23,11 +23,13 @@ func clipToolsTests() {
         expectEqual(ClipTools.checksum(of: "a.zip", in: "abc123  a.zip"), nil)
     }
 
-    test("an update check is due at first and then every three days") {
+    test("an update check is due at first, then daily, and sooner after a failed search") {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         expect(ClipTools.isUpdateDue(lastChecked: nil, now: now))
-        expect(!ClipTools.isUpdateDue(lastChecked: now - 2 * 24 * 3600, now: now))
-        expect(ClipTools.isUpdateDue(lastChecked: now - 3 * 24 * 3600, now: now))
+        expect(!ClipTools.isUpdateDue(lastChecked: now - 23 * 3600, now: now))
+        expect(ClipTools.isUpdateDue(lastChecked: now - 24 * 3600, now: now))
+        expect(ClipTools.isUpdateDue(lastChecked: now - 3 * 3600, now: now, afterFailure: true))
+        expect(!ClipTools.isUpdateDue(lastChecked: now - 2 * 3600, now: now, afterFailure: true))
     }
 
     test("both tools come from their projects' latest releases, deno first") {

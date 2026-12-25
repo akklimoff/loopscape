@@ -27,6 +27,7 @@ struct PanelStatus: Equatable {
         var isResolving = false
         var searchFailed = false
         var refusedUntil: Date?
+        var mustWaitToSearch = false
         var isPaused = false
         /// What the user sent away to see the pack; `.pack` when it was only being searched for.
         var dismissed: Shown?
@@ -73,6 +74,8 @@ struct PanelStatus: Equatable {
         } else if facts.searchFailed, let until = facts.refusedUntil {
             let left = Self.minutes(until: until, from: now)
             self.init(Lang.t("YouTube asks to wait \(left) min", "YouTube просит подождать \(left) мин"))
+        } else if facts.searchFailed, facts.mustWaitToSearch {
+            self.init(Lang.t("Clip search failed, wait a minute", "Поиск не удался, подожди минуту"))
         } else if facts.searchFailed {
             self.init(Lang.t("Clip search failed", "Поиск клипа не удался"), .retrySearch)
         } else if !facts.hasChoice {

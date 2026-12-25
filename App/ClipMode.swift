@@ -39,6 +39,9 @@ struct ClipMode {
     static let failuresBeforeBackoff = 3
     static let backoff: TimeInterval = 15 * 60
     static let retryDelay: TimeInterval = 15
+    /// A search asked for by hand goes to YouTube past the back-off, and a run of them is what
+    /// makes it refuse.
+    static let handPause: TimeInterval = 60
     /// A frozen frame reads as "the clip is paused" for a moment; past this it reads as a
     /// broken wallpaper, and the pack is better until the song plays again.
     static let pauseLimit: TimeInterval = 10
@@ -75,6 +78,7 @@ struct ClipMode {
     private var laterRetriedTrackID: String?
     private var failuresInRow = 0
     private var backoffUntil: Date?
+    private var searchedByHand: Date?
     /// Set while the track goes without a clip because YouTube refuses to answer.
     private(set) var refusedUntil: Date?
     private let now: () -> Date
@@ -301,6 +305,18 @@ struct ClipMode {
     var canSearchAgain: Bool {
         guard isEnabled, case .clipless = phase else { return false }
         return track?.isPlaying == true
+    }
+
+    var mustWaitToSearch: Bool {
+        searchedByHand.map { now().timeIntervalSince($0) < Self.handPause } ?? false
+    }
+
+    /// The failures counted so far stay, so one more of them backs off again.
+    mutating func searchByHand() -> [ClipEffect] {
+        guard isEnabled, canSearchAgain || hasFailed, !mustWaitToSearch, let track, track.isPlaying else { return [] }
+        searchedByHand = now()
+        backoffUntil = nil
+        return start(track)
     }
 
     /// For a track that had nothing to show under the previous settings, or is being searched

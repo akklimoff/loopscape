@@ -37,6 +37,7 @@ enum Key {
     static let scenes = "musicScenes"
     static let displays = "displayPacks"
     static let similarClips = "similarClips"
+    static let updatesItself = "updatesItself"
 }
 
 struct Pack: Decodable {
@@ -98,6 +99,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var clipSource = OnDemandYtDlp()
     lazy var clipTools = ClipToolInstaller(directory: root.appendingPathComponent("Tools"), swapQueue: clipQueue)
     var clipToolsCheck: Timer?
+    lazy var updater = AppUpdater(feed: options.updateFeed ?? AppUpdater.feed)
+    var calmWait: DispatchWorkItem?
     lazy var curtain: CurtainDirector = {
         let director = CurtainDirector(
             style: CurtainStyle(rawValue: defaults.string(forKey: Key.curtain) ?? "") ?? .silk)
@@ -206,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let store = ClipStore(file: root.appendingPathComponent("clips.json"))
         clipStore = store
         let toolsBin = clipTools.binDirectory.path
-        clipSource = OnDemandYtDlp(directories: { YtDlp.defaultDirectories() + [toolsBin] }, format: clipFormat)
+        clipSource = OnDemandYtDlp(directories: { [toolsBin] + YtDlp.defaultDirectories() }, format: clipFormat)
         resolver = ClipResolver(store: store, source: clipSource)
         resolver?.findsSimilar = defaults.bool(forKey: Key.similarClips)
         clipTools.onChange = { [weak self] in self?.refreshPanel() }
@@ -218,7 +221,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = clipMode.setScenes(Self.canDrawScenes && defaults.object(forKey: Key.scenes) as? Bool ?? true)
         apply(clipMode.setEnabled(defaults.bool(forKey: Key.clips)))
         prepareClipTools()
-        let toolsCheck = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.prepareClipTools() }
+        let toolsCheck = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in
+            self?.prepareClipTools()
+            self?.updater.checkIfDue()
+        }
         RunLoop.main.add(toolsCheck, forMode: .common)
         clipToolsCheck = toolsCheck
 
@@ -231,6 +237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.refreshPanel()
         }
         nowPlaying.start()
+        setUpUpdates()
 
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied

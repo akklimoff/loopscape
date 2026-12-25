@@ -209,16 +209,23 @@ extension AppDelegate {
         guard let player = readablePlayer, let trackID = clipMode.trackID, clipMode.trackPosition != nil else {
             return release(session, at: position)
         }
+        var isReleased = false
+        let release = { [weak self] in
+            guard let self, !isReleased, self.streamPlayback?.session === session else { return }
+            isReleased = true
+            self.release(session, at: position)
+        }
         syncQueue.async { [weak self] in
             let reading = try? PlayerPosition.read(player).get()
             DispatchQueue.main.async {
-                guard let self, self.streamPlayback?.session === session else { return }
                 if let reading, reading.trackID == trackID {
-                    self.clipMode.positionRead(reading.position, trackID: reading.trackID, at: reading.at)
+                    self?.clipMode.positionRead(reading.position, trackID: reading.trackID, at: reading.at)
                 }
-                self.release(session, at: position)
+                release()
             }
         }
+        // The first reading, and the first after each update, waits for the user to allow it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.longestHold, execute: release)
     }
 
     func release(_ session: StreamSession, at position: TimeInterval) {

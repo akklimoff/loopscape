@@ -7,6 +7,7 @@ struct LaunchOptions: Equatable {
     var systemWallpaper: Bool?
     var playScene = false
     var showPanel: String?
+    var updateFeed: URL?
 
     static func parse(_ arguments: [String]) -> LaunchOptions {
         var options = LaunchOptions()
@@ -22,6 +23,8 @@ struct LaunchOptions: Equatable {
                 options.playScene = true
             case "--show-panel":
                 options.showPanel = value.flatMap { $0.hasPrefix("--") ? nil : $0 } ?? "now"
+            case "--update-feed":
+                options.updateFeed = value.flatMap { URL(string: $0) }.flatMap { $0.scheme == nil ? nil : $0 }
             case "--system-wallpaper":
                 options.systemWallpaper = ["on": true, "off": false][value ?? ""]
             default:

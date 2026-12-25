@@ -30,6 +30,7 @@ struct PanelState: Equatable {
     /// Where the clip on screen can be watched in a browser.
     var video: URL?
     var canSearchAgain = false
+    var mustWaitToSearch = false
     /// What clips need is not on this Mac yet, which the status line is about.
     var awaitsTools = false
     var minutes = 0
@@ -40,6 +41,8 @@ struct PanelState: Equatable {
     var curtain = CurtainStyle.silk
     var login = Login.off
     var system = System.unsupported
+    var update = AppUpdater.State.none
+    var updatesItself = true
     var version = ""
 
     var isEmpty: Bool { packs.isEmpty && shown == .pack }
@@ -55,6 +58,7 @@ enum PanelAction {
     case transition(CurtainStyle)
     case toggleClips, toggleSimilar, toggleScenes, toggleSystem, toggleLogin
     case showSystemWallpaper
+    case installUpdate, openReleasePage, toggleUpdates
     case searchAgain, openVideo, revealPack, openFolder
     case pickVideos
     case add([URL])

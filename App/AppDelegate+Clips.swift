@@ -17,6 +17,7 @@ extension AppDelegate {
         os_log("network: back on %{public}@", interfaces.joined(separator: ", "))
         if let resolver { clipQueue.async { resolver.forgetAllStreams() } }
         prepareClipTools()
+        updater.checkIfDue()
         apply(clipMode.retryFailed())
     }
 
@@ -114,22 +115,23 @@ extension AppDelegate {
                     os_log("clip: no video for %{public}@ — %{public}@", query.artist, query.name)
                 }
                 self.apply(self.clipMode.resolved(outcome, generation: generation))
+                if outcome == .failed, self.network?.online != false { self.clipTools.updateIfDue(afterFailure: true) }
             }
         }
     }
 
-    var hasClipTools: Bool {
-        YtDlp.locate(in: YtDlp.defaultDirectories()) != nil || clipTools.isInstalled
-    }
+    private var hasHomebrewTools: Bool { YtDlp.locate(in: YtDlp.defaultDirectories()) != nil }
 
-    /// A Homebrew yt-dlp is used as it is and never updated from here; without one, Loopscape
-    /// fetches its own copy the first time clips are switched on and keeps it current.
+    var hasClipTools: Bool { clipTools.isInstalled || hasHomebrewTools }
+
+    /// Loopscape keeps a copy of its own current, since nobody updates Homebrew's until clips
+    /// stop. Homebrew's does the work while that copy downloads, so nothing is shown then.
     func prepareClipTools() {
-        guard clipMode.isEnabled, YtDlp.locate(in: YtDlp.defaultDirectories()) == nil else { return }
+        guard clipMode.isEnabled else { return }
         if clipTools.isInstalled {
             clipTools.updateIfDue()
         } else {
-            clipTools.install()
+            clipTools.install(visibly: !hasHomebrewTools)
         }
     }
 }

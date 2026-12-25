@@ -47,6 +47,7 @@ func panelTests() {
         expectEqual(status { $0.display = .following }.action, nil)
         expectEqual(status { $0.tools = .failed; $0.searchFailed = true }.action, .installTools)
         expectEqual(status { $0.searchFailed = true }.action, .retrySearch)
+        expectEqual(status { $0.searchFailed = true; $0.mustWaitToSearch = true }.action, nil)
         expect(status { $0.tools = .installing(percent: 40) }.text.contains("40"))
     }
 

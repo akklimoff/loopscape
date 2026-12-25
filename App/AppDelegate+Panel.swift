@@ -81,6 +81,7 @@ extension AppDelegate {
         state.hasOwnPack = hasOwnPack
         state.video = clipPage
         state.canSearchAgain = clipMode.canSearchAgain
+        state.mustWaitToSearch = clipMode.mustWaitToSearch
         state.awaitsTools = toolsState != .ready
         state.minutes = defaults.integer(forKey: Key.minutes)
         state.hasClips = clipMode.isEnabled
@@ -90,6 +91,8 @@ extension AppDelegate {
         state.curtain = curtain.style
         state.login = panel.isOpen ? loginState : panel.model.state.login
         state.system = systemState
+        state.update = updater.state
+        state.updatesItself = updatesItself
         state.version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
 
         var facts = PanelStatus.Facts()
@@ -100,6 +103,7 @@ extension AppDelegate {
         facts.isResolving = clipMode.isResolving
         facts.searchFailed = clipMode.hasFailed && track?.isPlaying == true
         facts.refusedUntil = clipMode.refusedUntil
+        facts.mustWaitToSearch = clipMode.mustWaitToSearch
         facts.isPaused = isPaused
         facts.dismissed = clipMode.dismissed
         facts.display = display == nil ? .all : hasOwnPack ? .own : .following
@@ -166,7 +170,7 @@ extension AppDelegate {
         case .status(.followOthers), .followOthers:
             if let selectedDisplay { assignPack(nil, to: selectedDisplay) }
         case .status(.installTools): clipTools.install()
-        case .status(.retrySearch): apply(clipMode.retryFailed())
+        case .status(.retrySearch), .searchAgain: searchClipByHand()
         case .choose(let slug): choosePack(slug)
         case .target(let display): panelTarget = display
         case .rotate(let minutes): setInterval(minutes)
@@ -179,7 +183,9 @@ extension AppDelegate {
         case .toggleSystem: toggleSystemMode()
         case .showSystemWallpaper: selectSystemWallpaper()
         case .toggleLogin: toggleLoginItem()
-        case .searchAgain: searchClipAgain()
+        case .installUpdate: installUpdate()
+        case .openReleasePage: openReleasePage()
+        case .toggleUpdates: toggleUpdates()
         case .openVideo: leavePanel { [clipPage] in clipPage.map { _ = NSWorkspace.shared.open($0) } }
         case .revealPack:
             guard let shownPack else { return }
@@ -198,9 +204,11 @@ extension AppDelegate {
         then()
     }
 
-    private func searchClipAgain() {
-        guard clipMode.canSearchAgain, let trackID = clipMode.trackID, let resolver else { return }
-        clipQueue.async { resolver.forget(trackID) }
-        apply(clipMode.searchAgain())
+    private func searchClipByHand() {
+        let wasFruitless = clipMode.canSearchAgain
+        let effects = clipMode.searchByHand()
+        guard !effects.isEmpty, let trackID = clipMode.trackID, let resolver else { return }
+        if wasFruitless { clipQueue.async { resolver.forget(trackID) } }
+        apply(effects)
     }
 }

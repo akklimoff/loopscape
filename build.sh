@@ -9,12 +9,16 @@ APP_NAME="Loopscape"
 BUNDLE_ID="com.aklimoff.loopscape"
 VERSION="2.1"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The release certificate lives in the maintainer's keychain only. Without it the build is
+# signed ad hoc, and macOS asks for the app's permissions again after every rebuild.
+SIGNER="$(security find-identity -p codesigning | awk '!found && /"Loopscape"/ { print $2; found = 1 }')"
+SIGNER="${SIGNER:--}"
 
 if [[ "${1:-}" == "--test" ]]; then
     mkdir -p "$HERE/.build"
     echo "==> compiling tests"
     swiftc -swift-version 5 -target arm64-apple-macosx13.0 \
-        -o "$HERE/.build/tests" "$HERE"/Clips/*.swift "$HERE/App/LaunchOptions.swift" "$HERE/App/Player.swift" "$HERE/App/ActivePlayer.swift" "$HERE/App/Track.swift" "$HERE/App/ClipMode.swift" "$HERE/App/Curtain.swift" "$HERE/App/ClipSync.swift" "$HERE/App/SystemMode.swift" "$HERE/App/WallpaperStore.swift" "$HERE/App/DisplayPacks.swift" "$HERE/App/SceneMeter.swift" "$HERE/App/ScenePalette.swift" "$HERE/App/Lang.swift" "$HERE/App/PanelStatus.swift" "$HERE/App/PanelTint.swift" "$HERE/App/PackName.swift" "$HERE/App/VideoImport.swift" "$HERE"/Tests/*.swift
+        -o "$HERE/.build/tests" "$HERE"/Clips/*.swift "$HERE/App/LaunchOptions.swift" "$HERE/App/Player.swift" "$HERE/App/ActivePlayer.swift" "$HERE/App/Track.swift" "$HERE/App/ClipMode.swift" "$HERE/App/Curtain.swift" "$HERE/App/ClipSync.swift" "$HERE/App/SystemMode.swift" "$HERE/App/WallpaperStore.swift" "$HERE/App/DisplayPacks.swift" "$HERE/App/SceneMeter.swift" "$HERE/App/ScenePalette.swift" "$HERE/App/Lang.swift" "$HERE/App/PanelStatus.swift" "$HERE/App/PanelTint.swift" "$HERE/App/PackName.swift" "$HERE/App/VideoImport.swift" "$HERE/App/Download.swift" "$HERE/App/AppRelease.swift" "$HERE/App/AppUpdater.swift" "$HERE"/Tests/*.swift
     "$HERE/.build/tests" "$HERE/Tests/Fixtures"
     echo "==> compiling resolve"
     swiftc -swift-version 5 -O -target arm64-apple-macosx13.0 \
@@ -62,7 +66,7 @@ SAVER_NAME="${APP_NAME}Saver"
 echo "==> compiling screen saver"
 swiftc -swift-version 5 -O -target arm64-apple-macosx13.0 \
     -parse-as-library -emit-library -module-name "${SAVER_NAME}" \
-    -framework ScreenSaver \
+    -framework ScreenSaver -Xlinker -install_name -Xlinker "@rpath/${SAVER_NAME}" \
     -o "$HERE/.build/${SAVER_NAME}" "$HERE/${SAVER_NAME}.swift"
 
 SAVER="$HERE/.build/${SAVER_NAME}.saver"
@@ -84,7 +88,7 @@ cat > "$SAVER/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-codesign --force -s - "$SAVER"
+codesign --force -s "$SIGNER" "$SAVER"
 
 EXTENSION_NAME="${APP_NAME}Wallpaper"
 echo "==> compiling wallpaper extension"
@@ -146,8 +150,8 @@ cat > "$EXTENSION/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force -s - --entitlements "$HERE/Extension/Extension.entitlements" "$EXTENSION"
-codesign --force -s - "$APP"
+codesign --force -s "$SIGNER" --entitlements "$HERE/Extension/Extension.entitlements" "$EXTENSION"
+codesign --force -s "$SIGNER" "$APP"
 
 if [[ $INSTALL -eq 0 ]]; then
     copy_bundle "$SAVER" "$DEST/${SAVER_NAME}.saver"
