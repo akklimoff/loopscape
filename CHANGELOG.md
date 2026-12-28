@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Sharper clips: when the best match is a low-resolution upload, the same clip is looked for in
+  1080p or, failing that, in the highest resolution there is.
+- Fixed: with **Similar video** on, an official clip YouTube has only blank preview frames for was
+  taken for an album cover and passed over.
+
 ## 2.3
 
 - On macOS 26 Loopscape is always the wallpaper macOS itself shows, lock screen included, and the

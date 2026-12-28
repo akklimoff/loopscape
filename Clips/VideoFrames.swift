@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// Tells a video from an album cover uploaded as one. YouTube keeps three small frames of
+/// What a video's preview pictures tell without a yt-dlp run: whether it moves or is an album
+/// cover uploaded as a video, and whether it may be a blur. YouTube keeps three small frames of
 /// every video, from a quarter, a half and three quarters in; on a cover all three are the same.
 enum VideoFrames {
     /// Mean brightness change between frames, out of 255. Covers measured 0–3.4, lyrics over a
@@ -40,8 +41,37 @@ enum VideoFrames {
             }.resume()
         }
         group.wait()
-        let known = frames.compactMap { $0 }
+        let known = frames.compactMap { $0 }.filter { !isBlank($0) }
         return known.count < 2 ? nil : change(between: known)
+    }
+
+    /// Some videos, official ones among them, have a plain grey picture in place of each frame.
+    static func isBlank(_ frame: [UInt8]) -> Bool {
+        guard let darkest = frame.min(), let lightest = frame.max() else { return true }
+        return lightest - darkest < 8
+    }
+
+    /// No video short of 720p has a large preview, but neither do some older 1080p ones.
+    static func withoutLargePreview(among videoIDs: [String]) -> Set<String> {
+        var result: Set<String> = []
+        let lock = NSLock()
+        let group = DispatchGroup()
+        for videoID in videoIDs {
+            guard let url = URL(string: "https://i.ytimg.com/vi/\(videoID)/maxresdefault.jpg") else { continue }
+            var request = URLRequest(url: url, timeoutInterval: 5)
+            request.httpMethod = "HEAD"
+            group.enter()
+            URLSession.shared.dataTask(with: request) { _, response, _ in
+                if (response as? HTTPURLResponse)?.statusCode == 404 {
+                    lock.lock()
+                    result.insert(videoID)
+                    lock.unlock()
+                }
+                group.leave()
+            }.resume()
+        }
+        group.wait()
+        return result
     }
 
     static func change(between frames: [[UInt8]]) -> Double {
