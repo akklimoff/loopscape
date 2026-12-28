@@ -43,7 +43,7 @@ enum ClipMatching {
     static let pickDepth = 5
 
     private static let videoMarkers = [
-        "music video", "официальный клип", "video oficial", "clip officiel", "videoclip", "official mv",
+        "music video", "официальный клип", "премьера клипа", "video oficial", "clip officiel", "videoclip", "official mv",
     ].map(normalize)
 
     private static let officialVideo = try! NSRegularExpression(pattern: #" official( \w+){0,3} video "#)

@@ -226,6 +226,13 @@ func matchingTests() {
         expectEqual(similar("Castles", first, second), ["1", "2"])
     }
 
+    test("a clip announced as a premiere beats the artist's other upload of the song") {
+        let track = TrackQuery(id: "t", artist: "Дора", name: "ЁК", seconds: 159)
+        let visualizer = Candidate(id: "v", title: "Дора — ЁК", channel: "дора", duration: 160, isVerified: true)
+        let clip = Candidate(id: "c", title: "Дора — ЁК (Премьера клипа, 2025)", channel: "дора", duration: 208, isVerified: true)
+        expectEqual(ClipMatching.pick(for: track, from: [visualizer, clip])?.id, "c")
+    }
+
     test("a plain frame says nothing about the video") {
         expect(VideoFrames.isBlank([UInt8](repeating: 128, count: 4)))
         expect(!VideoFrames.isBlank([10, 60, 128, 200]))

@@ -23,7 +23,7 @@ private final class FakeSource: ClipSource {
     }
 
     func motion(of videoIDs: [String]) -> [String: Double] { changes.filter { videoIDs.contains($0.key) } }
-    func blurry(among videoIDs: [String]) -> Set<String> { small.intersection(videoIDs) }
+    func withoutLargePreview(among videoIDs: [String]) -> Set<String> { small.intersection(videoIDs) }
 }
 
 func resolverTests() {
@@ -357,13 +357,32 @@ func resolverTests() {
     test("a blurry upload gives way to a sharp one of the same clip") {
         let (store, _) = try makeStore()
         let source = FakeSource()
-        source.candidates = [official, upload("hd")]
-        source.small = ["dQw4w9WgXcQ"]
+        source.candidates = [official, upload("small"), upload("other"), upload("hd")]
+        source.small = ["dQw4w9WgXcQ", "small", "other"]
         source.streams = ["dQw4w9WgXcQ": sized(lines: 480), "hd": sized(lines: 1080)]
         let resolver = ClipResolver(store: store, source: source, now: { start })
         expectEqual(try resolver.resolve(track), .stream(videoID: "hd", url: url))
-        expectEqual(source.streamRequests, ["hd"])
+        expectEqual(source.streamRequests, ["dQw4w9WgXcQ", "hd"])
         expectEqual(store.lookup(track.id), .video("hd"))
+    }
+
+    test("a cover never replaces a clip, with stand-ins off too") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.candidates = [official, upload("cover"), upload("clip")]
+        source.changes = ["cover": 0, "clip": 40]
+        source.streams = ["dQw4w9WgXcQ": .failure(.noFormat), "cover": sized(lines: 1080), "clip": sized(lines: 1080)]
+        expectEqual(try ClipResolver(store: store, source: source, now: { start }).resolve(track), .stream(videoID: "clip", url: url))
+    }
+
+    test("a clip in full HD is taken even without a large preview") {
+        let (store, _) = try makeStore()
+        let source = FakeSource()
+        source.candidates = [official, upload("hd")]
+        source.small = ["dQw4w9WgXcQ"]
+        source.streamResult = sized(lines: 1080)
+        expectEqual(try makeSimilar(store, source).resolve(track), .stream(videoID: "dQw4w9WgXcQ", url: url))
+        expectEqual(source.streamRequests, ["dQw4w9WgXcQ"])
     }
 
     test("short of 1080p the sharpest upload is taken, and a sharp clip is not second-guessed") {

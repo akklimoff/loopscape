@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 
 /// What a video's preview pictures tell without a yt-dlp run: whether it moves or is an album
-/// cover uploaded as a video, and whether it is sharp. YouTube keeps three small frames of
+/// cover uploaded as a video, and whether it may be a blur. YouTube keeps three small frames of
 /// every video, from a quarter, a half and three quarters in; on a cover all three are the same.
 enum VideoFrames {
     /// Mean brightness change between frames, out of 255. Covers measured 0–3.4, lyrics over a
@@ -51,8 +51,8 @@ enum VideoFrames {
         return lightest - darkest < 8
     }
 
-    /// YouTube makes the large preview only for a video of 720p and up.
-    static func blurry(among videoIDs: [String]) -> Set<String> {
+    /// No video short of 720p has a large preview, but neither do some older 1080p ones.
+    static func withoutLargePreview(among videoIDs: [String]) -> Set<String> {
         var result: Set<String> = []
         let lock = NSLock()
         let group = DispatchGroup()

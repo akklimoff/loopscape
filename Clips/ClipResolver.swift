@@ -24,7 +24,6 @@ final class ClipResolver {
     /// Each attempt is a yt-dlp run of a few seconds, and the song is playing meanwhile.
     static let attempts = 3
     static let calmPenalty = 2
-    static let blurPenalty = 2
 
     /// Whether a track without a music video gets the closest thing to one.
     var findsSimilar = false
@@ -102,21 +101,14 @@ final class ClipResolver {
         var isStandIn = false
     }
 
-    /// The picked video as it is when it is sharp; otherwise the sharpest upload of the clip, and
-    /// failing any clip, the best stand-in. Previews are asked about first, since every stream
-    /// looked up is a yt-dlp run.
+    /// The picked video when it is in full HD; otherwise the sharpest upload of the clip, and
+    /// failing any clip, the best stand-in. Only the stream itself tells how sharp a video is.
     private func choose(for track: TrackQuery, from candidates: [Candidate],
                         picked: String?, except failed: String?) throws -> Choice? {
-        var clips: [String] = []
-        var isBlurry = false
+        var clip: Choice?
         if let picked, !findsSimilar || !isStill(picked) {
-            clips = [picked]
-            isBlurry = source.blurry(among: clips).contains(picked)
-            if !isBlurry {
-                let choice = try sharpest(of: clips)
-                if let choice, choice.stream.lines >= ClipStream.fullHD { return choice }
-                if choice == nil { clips = [] }
-            }
+            clip = try sharpest(of: [picked])
+            if let clip, clip.stream.lines >= ClipStream.fullHD { return clip }
         }
 
         let similar = findsSimilar ? standIns(for: track, from: candidates, except: failed) : []
@@ -124,13 +116,15 @@ final class ClipResolver {
             let qualified = ClipMatching.qualified(for: track, from: candidates).map(\.id)
             var others = qualified
             // A stranger's upload is worth more than a blur, not more than a clear 720p.
-            if isBlurry || clips.isEmpty { others += similar.filter(\.isClip).map(\.id).filter { !qualified.contains($0) } }
+            if clip.map({ $0.stream.lines < 720 }) ?? true {
+                others += similar.filter(\.isClip).map(\.id).filter { !qualified.contains($0) }
+            }
             others.removeAll { $0 == picked }
-            let blurry = source.blurry(among: others)
-            let motion = findsSimilar ? source.motion(of: others) : [:]
-            others.removeAll { blurry.contains($0) || motion[$0] ?? .infinity < VideoFrames.stillBelow }
-            clips = isBlurry ? others.prefix(Self.attempts - 1) + clips : clips + others
-            if var choice = try sharpest(of: clips) {
+            let motion = source.motion(of: others)
+            others.removeAll { motion[$0] ?? .infinity < VideoFrames.stillBelow }
+            let doubtful = source.withoutLargePreview(among: others)
+            others = others.filter { !doubtful.contains($0) } + others.filter(doubtful.contains)
+            if var choice = try sharpest(of: (clip == nil ? [] : [picked]) + others) {
                 choice.isStandIn = choice.videoID != picked && !qualified.contains(choice.videoID)
                 return choice
             }
@@ -157,11 +151,10 @@ final class ClipResolver {
     }
 
     /// A still picture is no better than the wallpaper it would cover, so covers are dropped;
-    /// a lyric sheet over a photograph and a blur give way to anything about as good.
+    /// a lyric sheet over a photograph gives way to anything about as good that moves.
     private func standIns(for track: TrackQuery, from candidates: [Candidate], except failed: String?) -> [Ranked] {
         let similar = ClipMatching.similar(for: track, from: candidates).filter { $0.id != failed }
         let motion = source.motion(of: similar.map(\.id))
-        let blurry = source.blurry(among: similar.map(\.id))
         return similar.compactMap { candidate -> Ranked? in
             var candidate = candidate
             let change = motion[candidate.id] ?? .infinity
@@ -170,7 +163,6 @@ final class ClipResolver {
                 candidate.points -= Self.calmPenalty
                 candidate.isClip = false
             }
-            if blurry.contains(candidate.id) { candidate.points -= Self.blurPenalty }
             return candidate
         }.bestFirst()
     }

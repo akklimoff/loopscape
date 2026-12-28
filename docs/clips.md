@@ -61,11 +61,11 @@ runs on, so never under a running copy.
 
 ## Sharpness
 
-A clip in 1080p or above is taken as it is. YouTube has a large preview (`maxresdefault.jpg`) only
-for videos of 720p and up, so a blurry pick is noticed without a `yt-dlp` run; other uploads that
-qualify as the clip are then tried first. Up to three are looked up: the first in 1080p wins, or
-else the sharpest. A blurry clip still beats a sharp lyric video. Within a video, `yt-dlp` puts
-resolution before codec, since some have 1080p in H.264 only.
+A clip in 1080p or above is taken as it is. Short of that, up to two other uploads that qualify as
+the clip are looked up: the first in 1080p wins, or else the sharpest of all. Those with a large
+preview (`maxresdefault.jpg`) go first, since no video short of 720p has one; its absence proves
+nothing, as some 1080p videos lack it too. A blurry clip still beats a sharp lyric video. Within a
+video, `yt-dlp` puts resolution before codec, since some have 1080p in H.264 only.
 
 A mapping in `clips.json` is final, whatever its resolution; delete the entry to search again.
 

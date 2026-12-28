@@ -24,13 +24,15 @@ protocol ClipSource {
     func stream(videoID: String) throws -> ClipStream
     /// How much the picture changes over each video; one it cannot tell for is left out.
     func motion(of videoIDs: [String]) -> [String: Double]
-    /// Those of the videos known to stop short of 720p.
-    func blurry(among videoIDs: [String]) -> Set<String>
+    /// A hint of a low resolution and no more: some 1080p videos have no large preview either.
+    func withoutLargePreview(among videoIDs: [String]) -> Set<String>
 }
 
 extension ClipSource {
     func motion(of videoIDs: [String]) -> [String: Double] { VideoFrames.motion(of: videoIDs) }
-    func blurry(among videoIDs: [String]) -> Set<String> { VideoFrames.blurry(among: videoIDs) }
+    func withoutLargePreview(among videoIDs: [String]) -> Set<String> {
+        VideoFrames.withoutLargePreview(among: videoIDs)
+    }
 }
 
 struct YtDlp: ClipSource {
